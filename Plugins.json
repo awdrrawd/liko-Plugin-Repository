@@ -530,13 +530,6 @@
       "en_additionalInfo": "",
       "url": "https://galia-bc.github.io/galia.github.io/club-gaming/club-gaming.js",
       "mirrorUrl": "https://raw.githubusercontent.com/galia-bc/galia.github.io/main/club-gaming/club-gaming.js",
-      "altUrl": "https://heitaoplay.github.io/galia.github.io/club-gaming/club-gaming.js",
-      "altMirrorUrl": "https://raw.githubusercontent.com/heitaoplay/galia.github.io/refs/heads/i18n/club-gaming/club-gaming.js",
-      "triLabels": [
-        "OFF",
-        "EN",
-        "ZH"
-      ],
       "website": "https://galia-bc.github.io/galia.github.io",
       "priority": 4
     },
@@ -552,7 +545,7 @@
       "en_additionalInfo": "",
       "type": "mod",
       "url": "https://shuang-custom-assets.pages.dev/assets/main.js",
-      "mirrorUrl": "https://shuang-custom-assets.netlify.app/assets/main.js",
+      "mirrorUrl": "https://awdrrawd.github.io/ShuangCustomAssets-Mirror/assets/main.js",
       "website": "https://gitgud.io/yeshuang26/shuangcustomassets",
       "priority": 5
     },
