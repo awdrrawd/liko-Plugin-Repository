@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.6.4
+// @version      2.6.5
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.6.4";
+    const MOD_VER = "2.6.5";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
@@ -25,9 +25,18 @@
     let currentMode = "stopped";
 
     window.cheErrorCount = 0;
+    // 同一處、同一訊息 10 秒內只印一次，避免持續失敗時 console 被洗版（並累計被略過的次數）。
+    const _logState = new Map();
     function logError(location, error) {
         window.cheErrorCount++;
-        console.error(`[CHE-${window.cheErrorCount}] ${location}:`, error);
+        const sig = location + "|" + String(error?.message || error).slice(0, 120);
+        const now = Date.now();
+        const st = _logState.get(sig);
+        if (st && now - st.ts < 10000) { st.skipped++; return; }
+        const skipped = st ? st.skipped : 0;
+        _logState.set(sig, { ts: now, skipped: 0 });
+        if (_logState.size > 50) _logState.delete(_logState.keys().next().value);
+        console.error(`[CHE-${window.cheErrorCount}] ${location}:`, error, skipped ? `(另有 ${skipped} 次相同錯誤已略過)` : "");
     }
 
     function isZh() {
@@ -143,6 +152,10 @@
     // =====================================================================
     const CHE_MAX_CONTENT = 10000;      // 含翻譯/原文串接，留足餘裕
     const CHE_MAX_FIELD = 1000;         // 其他字串欄位（name/className/roomName…）
+    const CHE_PRECAP = 200000;          // sanitizeContent 進正則前的粗截長度
+    const CHE_MAX_OBJ_JSON = 20000;     // 非字串欄位（陣列/物件）序列化後上限
+    const CHE_ANOMALY_LEN = 50000;      // 單則擷取內容超過此長度視為異常（BC 單則上限約 2000 字）
+    const CHE_DROP_LEN = 1000000;       // 舊資料中任一字串欄位超過此長度 → 不是文字聊天，直接捨棄
     const CHE_DATA_URI_RE = /data:[\w.+-]+\/[\w.+-]+(?:;[\w.+=-]+)*,[^\s"'<>)\]]*/gi;
     const CHE_BLOB_URI_RE = /blob:(?:https?:\/\/)?[^\s"'<>)\]]+/gi;
     const CHE_LONG_B64_RE = /[A-Za-z0-9+/=_-]{1500,}/g;
@@ -150,6 +163,8 @@
 
     function sanitizeContent(text) {
         if (typeof text !== "string" || !text) return text;
+        // 先粗截再跑正則：舊資料可能有數百 MB 的單一字串，直接跑正則既慢又吃記憶體。
+        if (text.length > CHE_PRECAP) text = text.slice(0, CHE_PRECAP);
         let out = text.replace(CHE_DATA_URI_RE, "[🖼️]")
                       .replace(CHE_BLOB_URI_RE, "[🖼️]")
                       .replace(CHE_LONG_B64_RE, "[…]");
@@ -160,6 +175,92 @@
             out = cut + "…[已截斷]";
         }
         return out;
+    }
+
+    // 整筆紀錄的最後防線（寫入、遷移、讀取舊明文都用同一套）：
+    // content 走 sanitizeContent；其他字串欄位截斷；非字串的陣列/物件若過大直接丟棄。
+    // 擷取到超長文字不是正常聊天：清理後照常保存，但在 console 留下來源，方便追查是哪個模組/節點造成。
+    let _anomalyTs = 0;
+    function noteAnomaly(where, len, hint) {
+        if (len <= CHE_ANOMALY_LEN) return;
+        const now = Date.now();
+        if (now - _anomalyTs < 10000) return;
+        _anomalyTs = now;
+        console.warn(`🐈‍⬛ [CHE] 異常：${where} 取得 ${len} 字元的超長文字（正常聊天不會超過約 2000 字），已清理並截斷。來源 class：${hint || "?"}`);
+    }
+
+    // 舊資料列：任一字串欄位大到不可能是聊天文字 → 捨棄而不是保留截斷殘骸。
+    function rowIsAnomalous(row) {
+        if (!row || typeof row !== "object") return false;
+        for (const k in row) {
+            if (k === "_data" || k === "_iv") continue;
+            const v = row[k];
+            if (typeof v === "string" && v.length > CHE_DROP_LEN) return true;
+        }
+        return false;
+    }
+
+    function sanitizeRow(row) {
+        if (!row || typeof row !== "object") return row;
+        const out = { ...row };
+        for (const k of Object.keys(out)) {
+            if (k === "_data" || k === "_iv") continue;          // 密文欄位不動
+            const v = out[k];
+            if (k === "content") { if (typeof v === "string") out[k] = sanitizeContent(v); continue; }
+            if (typeof v === "string") { if (v.length > CHE_MAX_FIELD) out[k] = v.slice(0, CHE_MAX_FIELD); continue; }
+            if (v && typeof v === "object") {
+                try { if (JSON.stringify(v).length > CHE_MAX_OBJ_JSON) delete out[k]; }
+                catch { delete out[k]; }
+            }
+        }
+        return out;
+    }
+
+    // ---- 日期/時間顯示 ----
+    // BC 節點的 data-time 只有 HH:MM，沒有日期；日期取自紀錄的 _dateStr（緩存），
+    // 即時擷取的紀錄則取自擷取時間 _ts。
+    const CHE_HTML_ROW_DATETIME = false;   // true：HTML 每一列時間都顯示 MM/DD HH:MM（預設只在換日時插入日期分隔線）
+
+    function msgDateKey(msg) {
+        if (msg?._dateStr) return msg._dateStr;
+        if (msg?._ts) return DateUtils.getDateKey(new Date(msg._ts));
+        return "";
+    }
+    // 只顯示 MM/DD：緩存最多保留 7 天，年份沒有辨識意義。
+    function formatDateSlash(dateKey) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey || "");
+        if (!m) return dateKey || "";
+        return `${m[2]}/${m[3]}`;
+    }
+    function msgTimeHM(msg) {
+        const t = String(msg?.time || "");
+        const m = /^(\d{1,2}):(\d{2})/.exec(t);
+        if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
+        if (t.includes("T")) {
+            const d = new Date(t);
+            if (!isNaN(d)) return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        }
+        return t;
+    }
+    function formatFullDateTime(msg) {        // MM/DD HH:MM（Excel 的 Time 欄）
+        const d = formatDateSlash(msgDateKey(msg));
+        const t = msgTimeHM(msg);
+        return d && t ? `${d} ${t}` : (d || t);
+    }
+    function formatRowTime(msg) {             // HTML 每列的時間
+        if (!CHE_HTML_ROW_DATETIME) return msg?.time || "";
+        const d = formatDateSlash(msgDateKey(msg));
+        const t = msgTimeHM(msg);
+        return d && t ? `${d} ${t}` : (d || t);
+    }
+
+    // IDBTransaction → Promise（完成才 resolve，中止/錯誤 reject）
+    function idbTxDone(tx) {
+        return new Promise((resolve, reject) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error("Transaction aborted"));
+        });
     }
 
     // <img> → 文字：只保留 http(s) 網址；data:/blob:/遊戲內相對路徑一律改用 alt（沒有就空字串）
@@ -225,10 +326,23 @@
     const CacheManager = {
         _dbPromise: null,
         _cryptoKeyPromise: null,
+        _initFailedAt: 0,
+        _initError: null,
         async init() {
             if (this._dbPromise) return this._dbPromise;
+            // 開啟資料庫本身失敗時，冷卻 30 秒再重試，避免每則訊息都重新開庫、洗版。
+            if (this._initFailedAt && Date.now() - this._initFailedAt < 30000)
+                throw this._initError || new Error("IndexedDB init cooling down");
             this._dbPromise = new Promise((resolve, reject) => {
-                const request = indexedDB.open(CHE_DB_NAME, CHE_DB_VERSION);
+                const fail = (err) => {
+                    this._dbPromise = null;
+                    this._initFailedAt = Date.now();
+                    this._initError = err instanceof Error ? err : new Error(String(err?.message || err || "IndexedDB init failed"));
+                    reject(this._initError);
+                };
+                let request;
+                try { request = indexedDB.open(CHE_DB_NAME, CHE_DB_VERSION); }
+                catch (e) { fail(e); return; }
                 request.onupgradeneeded = (e) => {
                     const db = e.target.result;
                     if (db.objectStoreNames.contains("fragments")) db.deleteObjectStore("fragments");
@@ -241,18 +355,23 @@
                     if (!db.objectStoreNames.contains("crypto_keys")) db.createObjectStore("crypto_keys", { keyPath: "id" });
                 };
                 request.onsuccess = async () => {
-                    try {
-                        await this._migrateLegacy(request.result);
-                        await this._encryptPlaintextRecords(request.result);
-                        resolve(request.result);
-                    }
-                    catch (e) { this._dbPromise = null; reject(e); }
+                    const db = request.result;
+                    // 連線被瀏覽器關閉（儲存空間被清理、升級等）時，丟掉舊連線，下次寫入重新開啟。
+                    db.onclose = () => { if (this._dbPromise) { this._dbPromise = null; this._cryptoKeyPromise = null; } };
+                    db.onversionchange = () => { try { db.close(); } catch {} this._dbPromise = null; this._cryptoKeyPromise = null; };
+                    // 舊資料遷移/加密失敗「不得」擋住新訊息的記錄：各自 try/catch，
+                    // 失敗時下次載入頁面會再嘗試；新訊息一律以加密形式寫入，不受影響。
+                    try { await this._migrateLegacy(db); }
+                    catch (e) { logError("CacheManager.migrateLegacy", e); }
+                    try { await this._encryptPlaintextRecords(db); }
+                    catch (e) { logError("CacheManager.encryptPlaintext", e); }
+                    this._initFailedAt = 0; this._initError = null;
+                    resolve(db);
                 };
                 request.onblocked = () => console.warn("🐈‍⬛ [CHE] IndexedDB 升級被其他分頁佔用，請關閉其他 BC 分頁");
                 request.onerror = () => {
-                    this._dbPromise = null;
                     logError("CacheManager.init", request.error || "IndexedDB init failed");
-                    reject(request.error || new Error("IndexedDB init failed"));
+                    fail(request.error || new Error("IndexedDB init failed"));
                 };
             });
             return this._dbPromise;
@@ -277,11 +396,16 @@
                     const account = bareDate ? getAccountPrefix() : (split >= 0 ? key.slice(0, split) : getAccountPrefix());
                     const date = bareDate ? key : (split >= 0 ? key.slice(split + 1) : DateUtils.getDateKey());
                     const rows = Array.isArray(cursor.value?.messages) ? cursor.value.messages : [];
+                    let skipped = 0;
                     rows.forEach((msg, i) => {
-                        const uid = msg._uid || msg.msgid || `legacy_${i}_${msg._ts || 0}`;
-                        messages.put({ ...msg, _uid:uid, _account:account, _dateStr:date,
+                        if (rowIsAnomalous(msg)) { skipped++; return; }
+                        // 舊版沒有內容清理，可能含巨量 base64；遷移時一律先清理，否則單筆超過 IDB 上限會讓整批失敗。
+                        const clean = sanitizeRow(msg);
+                        const uid = clean._uid || clean.msgid || `legacy_${i}_${clean._ts || 0}`;
+                        messages.put({ ...clean, _uid:uid, _account:account, _dateStr:date,
                             _accountDate:`${account}_${date}`, _key:`${account}_${date}_${uid}` });
                     });
+                    if (skipped) console.warn(`🐈‍⬛ [CHE] 遷移時捨棄 ${skipped} 筆異常超大的舊紀錄`);
                     cursor.delete();
                     cursor.continue();
                 };
@@ -331,7 +455,7 @@
         },
 
         async _decryptRecord(db, record) {
-            if (record?._encrypted !== 1) return record;
+            if (record?._encrypted !== 1) return sanitizeRow(record);   // 尚未加密的舊明文也要清理後再用
             const key = await this._getCryptoKey(db);
             // v2.6.3 起以 Uint8Array 儲存；舊版是普通數字陣列，兩種都讀得懂。
             const iv = record._iv instanceof Uint8Array ? record._iv : new Uint8Array(record._iv);
@@ -344,35 +468,64 @@
                 _accountDate:record._accountDate, _uid:record._uid };
         },
 
+        // 以 cursor 分批掃描，避免 getAll 一次把全部（含異常巨大的舊紀錄）載入記憶體。
+        // 每批：先 sanitizeRow → 加密 → 寫回；無法修復的「毒藥紀錄」直接刪除，
+        // 否則它會讓每次啟動都卡在同一筆。
         async _encryptPlaintextRecords(db) {
-            const plaintextRows = await new Promise((resolve, reject) => {
-                const tx = db.transaction(["messages"], "readonly");
-                const req = tx.objectStore("messages").getAll();
-                req.onsuccess = () => resolve(req.result.filter(row => row?._encrypted !== 1));
-                req.onerror = () => reject(req.error);
-            });
-            if (!plaintextRows.length) return;
-            const encryptedRows = await Promise.all(plaintextRows.map(row => this._encryptRecord(db, row)));
-            await new Promise((resolve, reject) => {
-                const tx = db.transaction(["messages"], "readwrite");
-                const store = tx.objectStore("messages");
-                encryptedRows.forEach(row => store.put(row));
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error);
-                tx.onabort = () => reject(tx.error || new Error("Plaintext migration aborted"));
-            });
-            console.log(`🐈‍⬛ [CHE] 已加密 ${encryptedRows.length} 筆既有緩存`);
+            const BATCH = 100;
+            let lastKey = null, total = 0, dropped = 0;
+            for (;;) {
+                const rows = await new Promise((resolve, reject) => {
+                    const out = [];
+                    const tx = db.transaction(["messages"], "readonly");
+                    const range = lastKey === null ? null : IDBKeyRange.lowerBound(lastKey, true);
+                    const req = tx.objectStore("messages").openCursor(range);
+                    req.onsuccess = () => {
+                        const c = req.result;
+                        if (!c) { resolve(out); return; }
+                        lastKey = c.key;
+                        if (c.value?._encrypted !== 1) out.push(c.value);
+                        if (out.length >= BATCH) { resolve(out); return; }
+                        c.continue();
+                    };
+                    req.onerror = () => reject(req.error);
+                });
+                if (!rows.length) break;
+                const good = [], badKeys = [];
+                for (const row of rows) {
+                    if (rowIsAnomalous(row)) { badKeys.push(row._key); continue; }   // 異常超大：直接刪除
+                    try { good.push(await this._encryptRecord(db, sanitizeRow(row))); }
+                    catch (e) { badKeys.push(row?._key); logError("CacheManager.encryptRow", e); }
+                }
+                const writeRows = async (list, dels) => {
+                    const tx = db.transaction(["messages"], "readwrite");
+                    const store = tx.objectStore("messages");
+                    list.forEach(r => store.put(r));
+                    dels.forEach(k => { if (k !== undefined) store.delete(k); });
+                    await idbTxDone(tx);
+                };
+                try { await writeRows(good, badKeys); }
+                catch (e) {
+                    // 整批失敗 → 逐筆寫入，寫不進去的刪掉
+                    logError("CacheManager.encryptBatch", e);
+                    for (const r of good) {
+                        try { await writeRows([r], []); }
+                        catch { try { await writeRows([], [r._key]); } catch {} badKeys.push(r._key); }
+                    }
+                }
+                total += good.length; dropped += badKeys.length;
+                if (rows.length < BATCH) break;
+            }
+            if (total) console.log(`🐈‍⬛ [CHE] 已加密 ${total} 筆既有緩存`);
+            if (dropped) console.warn(`🐈‍⬛ [CHE] 已捨棄 ${dropped} 筆無法修復的異常舊紀錄`);
         },
 
         _prepareRecord(msg, dateKey) {
             const account = getAccountPrefix();
             const uid = msg._forceUid || msg.msgid || msg._uid || `${msg._ts || Date.now()}_${Math.random().toString(36).slice(2)}`;
             msg = { ...msg }; delete msg._forceUid; delete msg._incomplete;
-            // 寫入前最後一道防線：不論來源，內容與字串欄位都不得異常膨脹。
-            if (typeof msg.content === "string") msg.content = sanitizeContent(msg.content);
-            for (const k of Object.keys(msg)) {
-                if (k !== "content" && typeof msg[k] === "string" && msg[k].length > CHE_MAX_FIELD) msg[k] = msg[k].slice(0, CHE_MAX_FIELD);
-            }
+            // 寫入前最後一道防線：不論來源，內容、字串欄位與物件欄位都不得異常膨脹。
+            msg = sanitizeRow(msg);
             return { ...msg, _uid: uid, _account: account, _dateStr: dateKey,
                 _accountDate: `${account}_${dateKey}`, _key: `${account}_${dateKey}_${uid}` };
         },
@@ -385,11 +538,7 @@
                 const tx = db.transaction(["messages"], "readwrite");
                 const store = tx.objectStore("messages");
                 encryptedRecords.forEach(record => store.put(record));
-                await new Promise((resolve, reject) => {
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = () => reject(tx.error);
-                    tx.onabort = () => reject(tx.error || new Error("Transaction aborted"));
-                });
+                await idbTxDone(tx);
                 // 不用計時器：寫入時若日期已變動才補清一次（每天最多一次）。
                 if (this._lastCleanKey !== DateUtils.getDateKey()) {
                     this.cleanOldData().catch(e => logError("CacheManager.dailyClean", e));
@@ -401,7 +550,7 @@
                 const now = Date.now();
                 if (now - (this._lastSaveFailToast || 0) > 30000) {
                     this._lastSaveFailToast = now;
-                    window.ChatRoomSendLocalStyled(ui('toastSaveFail'), 3000, "#ff0000");
+                    window.ChatRoomSendLocalStyled?.(ui('toastSaveFail'), 3000, "#ff0000");
                 }
                 throw e;
             }
@@ -415,14 +564,22 @@
             try {
                 const db = await this.init();
                 const tx = db.transaction(["messages"], "readonly");
-                const index = tx.objectStore("messages").index("account");
-                const rows = await new Promise((resolve, reject) => {
-                    const req = index.getAll(IDBKeyRange.only(getAccountPrefix()));
-                    req.onsuccess = () => resolve(req.result);
+                const index = tx.objectStore("messages").index("accountDate");
+                const prefix = getAccountPrefix() + "_";
+                // 只掃 index key（不載入密文內容），以「帳號_日期」區間計數。
+                const counts = new Map();
+                await new Promise((resolve, reject) => {
+                    const range = IDBKeyRange.bound(prefix, prefix + "\uffff");
+                    const req = index.openKeyCursor(range);
+                    req.onsuccess = () => {
+                        const c = req.result;
+                        if (!c) { resolve(); return; }
+                        const dateStr = String(c.key).slice(prefix.length);
+                        counts.set(dateStr, (counts.get(dateStr) || 0) + 1);
+                        c.continue();
+                    };
                     req.onerror = () => reject(req.error);
                 });
-                const counts = new Map();
-                rows.forEach(row => counts.set(row._dateStr, (counts.get(row._dateStr) || 0) + 1));
                 const result = [...counts].map(([dateStr, count]) => ({
                     dateKey: this._makeKey(dateStr), count, display: DateUtils.getDisplayDate(dateStr)
                 }));
@@ -442,16 +599,21 @@
         async getMessagesForDates(dateKeys) {
             try {
                 const db = await this.init();
-                const tx = db.transaction(["messages"], "readonly");
-                const index = tx.objectStore("messages").index("account");
                 const prefix = getAccountPrefix() + "_";
-                const selected = new Set(dateKeys.map(key => key.startsWith(prefix) ? key.slice(prefix.length) : key));
-                const rows = await new Promise((resolve, reject) => {
-                    const req = index.getAll(IDBKeyRange.only(getAccountPrefix()));
-                    req.onsuccess = () => resolve(req.result);
-                    req.onerror = () => reject(req.error);
-                });
-                const decryptedRows = await Promise.all(rows.filter(row => selected.has(row._dateStr)).map(async row => {
+                const selected = [...new Set(dateKeys.map(key => key.startsWith(prefix) ? key.slice(prefix.length) : key))];
+                // 依日期走 accountDate index 只取需要的資料，不再把整個帳號的 7 天資料全部讀出。
+                const rows = [];
+                for (const dateStr of selected) {
+                    const part = await new Promise((resolve, reject) => {
+                        const tx = db.transaction(["messages"], "readonly");
+                        const req = tx.objectStore("messages").index("accountDate")
+                            .getAll(IDBKeyRange.only(`${getAccountPrefix()}_${dateStr}`));
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => reject(req.error);
+                    });
+                    rows.push(...part);
+                }
+                const decryptedRows = await Promise.all(rows.map(async row => {
                     try { return await this._decryptRecord(db, row); }
                     catch (e) { logError("CacheManager.decryptRecord", e); return null; }
                 }));
@@ -465,40 +627,29 @@
             if (!dateKeys || dateKeys.length === 0) return false;
             try {
                 const db = await this.init();
-                let successCount = 0;
-                for (const dateKey of dateKeys) {
-                    try {
-                        const prefix = getAccountPrefix() + "_";
-                        const dateStr = dateKey.startsWith(prefix) ? dateKey.slice(prefix.length) : dateKey;
-                        const tx = db.transaction(["messages"], "readwrite");
-                        const index = tx.objectStore("messages").index("accountDate");
-                        const range = IDBKeyRange.only(`${getAccountPrefix()}_${dateStr}`);
-                        await new Promise(resolve => {
-                            const req = index.openKeyCursor(range);
-                            req.onsuccess = () => { const cursor = req.result; if (cursor) { tx.objectStore("messages").delete(cursor.primaryKey); cursor.continue(); } else resolve(); };
-                            req.onerror = () => resolve();
-                        });
-                        await new Promise(resolve => {
-                            tx.oncomplete = () => { successCount++; resolve(); };
-                            tx.onerror = () => resolve();
-                            tx.onabort = () => resolve();
-                        });
-                    } catch (itemError) { logError("CacheManager.deleteDates.item", itemError); }
+                const prefix = getAccountPrefix() + "_";
+                const dateStrs = [...new Set(dateKeys.map(k => k.startsWith(prefix) ? k.slice(prefix.length) : k))];
+                const tx = db.transaction(["messages"], "readwrite");
+                const store = tx.objectStore("messages");
+                const index = store.index("accountDate");
+                for (const dateStr of dateStrs) {
+                    const req = index.openKeyCursor(IDBKeyRange.only(`${getAccountPrefix()}_${dateStr}`));
+                    req.onsuccess = () => {
+                        const c = req.result;
+                        if (c) { store.delete(c.primaryKey); c.continue(); }
+                    };
                 }
-                if (successCount > 0) {
-                    window.ChatRoomSendLocalStyled(ui('toastDeleteN', successCount), 3000, "#00ff00");
-                    return true;
-                } else {
-                    window.ChatRoomSendLocalStyled(ui('toastDeleteNone'), 3000, "#ffa500");
-                    return false;
-                }
+                await idbTxDone(tx);
+                window.ChatRoomSendLocalStyled?.(ui('toastDeleteN', dateStrs.length), 3000, "#00ff00");
+                return true;
             } catch (e) {
                 logError("CacheManager.deleteDates", e);
-                window.ChatRoomSendLocalStyled(ui('toastDeleteFail'), 3000, "#ff0000");
+                window.ChatRoomSendLocalStyled?.(ui('toastDeleteFail'), 3000, "#ff0000");
                 return false;
             }
         },
 
+        // 清除超過 7 天的資料（所有帳號一起清；只掃 index key，不載入密文）。
         async cleanOldData() {
             this._lastCleanKey = DateUtils.getDateKey(); // 記住清理日，saveForDate 只在日期變動時再觸發
             const sevenDaysAgo = new Date();
@@ -508,17 +659,16 @@
                 const db = await this.init();
                 const tx = db.transaction(["messages"], "readwrite");
                 const store = tx.objectStore("messages");
-                const index = store.index("account");
-                await new Promise((resolve, reject) => {
-                    const req = index.openCursor(IDBKeyRange.only(getAccountPrefix()));
-                    req.onsuccess = () => {
-                        const cursor = req.result;
-                        if (!cursor) { resolve(); return; }
-                        if (cursor.value._dateStr < cutoffDate) cursor.delete();
-                        cursor.continue();
-                    };
-                    req.onerror = () => reject(req.error);
-                });
+                const req = store.index("accountDate").openKeyCursor();
+                req.onsuccess = () => {
+                    const c = req.result;
+                    if (!c) return;
+                    // index key 為「帳號_YYYY-MM-DD」，日期固定在最後 10 碼
+                    const dateStr = String(c.key).slice(-10);
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr) && dateStr < cutoffDate) store.delete(c.primaryKey);
+                    c.continue();
+                };
+                await idbTxDone(tx);
             } catch (e) { logError("CacheManager.cleanOldData", e); }
         }
     };
@@ -568,35 +718,48 @@
         return xlsxLoading;
     }
 
-    function isFilteredMessage(content, messageType, includePrivate = true) {
-        const basicFilters = ["BCX commands tutorial", "BCX also provides", "(输入 /help 查看命令列表)"];
-        if (basicFilters.some(f => content.includes(f))) return true;
-        const isBceBeepContent = /^\(Beep (to|from)\b/i.test(content);
-        const isSystemBeep = content.includes("好友私聊来自") || content.includes("好友私聊") || /\bBEEP\b/.test(content);
-        if (isSystemBeep) return true;
-        const effectiveType = (messageType === "beep" || messageType === "beep_duplicate" || isBceBeepContent) ? "beep" : messageType;
-        if (!includePrivate) {
-            if (effectiveType === "beep" || effectiveType === "whisper") return true;
-            if (content.includes("↩️")) return true;
-            const privateKeywords = ["悄悄話", "悄悄话"];
-            if (privateKeywords.some(k => content.includes(k))) return true;
+    // 固定的系統提示（BCX 教學等）：只過濾「沒有發話者」的系統訊息，玩家聊天提到同樣文字不受影響。
+    const CHE_SYSTEM_NOISE = ["BCX commands tutorial", "BCX also provides", "(输入 /help 查看命令列表)"];
+
+    // 以 BC 實際的節點 class（className）判斷 beep / 悄悄話，不看內文關鍵字。
+    // 舊版（≤2.6.5）曾以內文含「BEEP」「悄悄話」判定，舊緩存可能被誤標；
+    // 有 className 的舊紀錄在此重新判定，beep 節點沒有發話者名稱，可據此排除被誤標的聊天。
+    function resolveMsgType(msg) {
+        if (!msg) return "normal";
+        const cn = typeof msg.className === "string" ? msg.className : "";
+        if (cn) {
+            if (/(^|\s)(ChatMessageBeep|bce-notification)(\s|$)/.test(cn)) return "beep";
+            if (/(^|\s)ChatMessageWhisper(\s|$)/.test(cn)) return "whisper";
+            if (msg.type === "beep" && !msg.name) return "beep";     // BCE 的 beep-link 節點
+            return "normal";
         }
+        return msg.type === "beep_duplicate" ? "beep" : (msg.type || "normal");
+    }
+
+    // beep / 悄悄話：使用者選擇不含私訊時過濾；選擇包含時保留。
+    function isFilteredMessage(msg, includePrivate = true) {
+        if (!msg) return true;
+        const t = resolveMsgType(msg);
+        if (t === "beep" || t === "whisper") return !includePrivate;
+        const content = msg.content || "";
+        if (!msg.name && CHE_SYSTEM_NOISE.some(f => content.includes(f))) return true;
         return false;
+    }
+
+    // BC 的「↩️」回覆按鈕文字會混在 beep/悄悄話內文開頭（舊緩存）；顯示/匯出時去掉。
+    function displayContent(msg) {
+        const c = msg?.content || "";
+        const t = resolveMsgType(msg);
+        return (t === "beep" || t === "whisper") ? c.replace(/^(?:\u21a9\ufe0f?\s*)+/, "") : c;
     }
 
     function detectMessageType(msg, content) {
         if (!msg || !content) return "normal";
         try {
             if (msg.classList?.contains('bce-notification') || msg.querySelector?.('.bce-beep-link')) return "beep";
-            if (msg.matches && typeof msg.matches === 'function') {
-                if (msg.matches("a.beep-link")) return "beep";
-            }
-            if (msg.classList && msg.classList.contains("ChatMessageWhisper")) return "whisper";
-            if (typeof content === 'string') {
-                if (content.includes("好友私聊来自") || content.includes("BEEP")) return "beep";
-                if (content.includes("悄悄话") || content.includes("悄悄話")) return "whisper";
-            }
-            return "normal";
+            if (msg.classList?.contains("ChatMessageBeep") || msg.matches?.("a.beep-link")) return "beep";
+            if (msg.classList?.contains("ChatMessageWhisper")) return "whisper";
+            return "normal";   // 不看內文：玩家聊天提到 BEEP / 悄悄話 仍是一般聊天
         } catch (e) { logError("detectMessageType", e); return "normal"; }
     }
 
@@ -1400,11 +1563,11 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // =====================================================================
     function classifyCategory(msg) {
         const content = msg.content || "";
-        const isBceNotif = msg.className && msg.className.includes('bce-notification');
+        const t = resolveMsgType(msg);
         let rowType = 'chat';
-        if (msg.type === 'whisper') {
+        if (t === 'whisper') {
             rowType = 'whisper';
-        } else if (msg.type === 'beep' || msg.type === 'beep_duplicate' || isBceNotif) {
+        } else if (t === 'beep') {
             rowType = 'beep';
         } else if (msg.className) {
             if      (msg.className.includes('ChatMessageEmote'))      rowType = 'emote';
@@ -1415,10 +1578,6 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             else if (!msg.name && (content.startsWith('*') || content.startsWith('('))) rowType = 'emote';
         } else if (!msg.name && (content.startsWith('*') || content.startsWith('('))) {
             rowType = 'emote';
-        }
-        if (rowType === 'chat' && msg.name &&
-            (content.includes("好友私聊来自") || content.includes("BEEP"))) {
-            rowType = 'beep';
         }
         return rowType;
     }
@@ -1432,13 +1591,14 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     function renderMsgRow(msg, includePrivate, lastSeparatorRoomName) {
         if (!msg || msg.type === 'separator') return null;
         if (msg.content && msg.content.startsWith('˅')) return null;
-        if (isFilteredMessage(msg.content, msg.type, includePrivate)) return null;
+        if (isFilteredMessage(msg, includePrivate)) return null;
         if (lastSeparatorRoomName && msg.content.includes(lastSeparatorRoomName) &&
             msg.content.length < lastSeparatorRoomName.length + 12) return null;
 
         const adjustedColor = getEnhancedContrastColor(msg.color || "#888", true);
-        // 舊記錄沒有 category 標籤時即時推導，維持向後相容
-        const rowType = msg.category || classifyCategory(msg);
+        // 每次依 className 即時推導（不採用舊版以內文關鍵字存下的 category，避免舊緩存誤分類）
+        const rowType = classifyCategory(msg);
+        msg = { ...msg, content: displayContent(msg) };
 
         let bgColor = toRGBA(adjustedColor, 0.12);
         let borderColor = adjustedColor;
@@ -1471,7 +1631,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         return `
             <div class="chat-row with-accent" data-type="${escapeHtml(String(rowType))}" data-player-name="${escapeHtml(msg.name || '')}" style="--row-bg:${safeCssColor(bgColor)};--row-accent:${safeCssColor(borderColor)};--name-color:${safeCssColor(adjustedColor)};">
                 <div class="chat-meta">
-                    <span class="chat-time">${escapeHtml(msg.time || '')}</span>
+                    <span class="chat-time">${escapeHtml(formatRowTime(msg))}</span>
                     <span class="chat-id">${escapeHtml(msg.id || '')}</span>
                 </div>
                 <div class="chat-content">${content}</div>
@@ -1494,9 +1654,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         for (const msg of normalizedMsgs) {
             if (!msg) continue;
 
-            const msgDate = msg._dateStr || "";
+            const msgDate = msgDateKey(msg);
             if (msgDate && msgDate !== lastDateStr) {
-                html += `<div class="date-divider">📅 ${escapeHtml(msgDate)}</div>`;
+                html += `<div class="date-divider">📅 ${escapeHtml(formatDateSlash(msgDate))}</div>`;
                 lastDateStr = msgDate;
             }
 
@@ -1533,8 +1693,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = `${filename}_${timestamp}.html`;
+            const blobUrl = a.href;
             a.click();
-            URL.revokeObjectURL(a.href);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
             window.ChatRoomSendLocalStyled(ui('toastHTMLDone', processedCount), 3000, "#00ff00");
         } catch (e) {
             logError("generateHTML", e);
@@ -1600,8 +1761,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             if (saveCurrent) {
                 const currentMessages = processCurrentMessages();
                 if (currentMessages.length > 0) {
-                    await CacheManager.saveToday(currentMessages);
-                    window.ChatRoomSendLocalStyled(ui('toastSaved'), 3000, "#00ff00");
+                    try {
+                        await CacheManager.saveToday(currentMessages);
+                        window.ChatRoomSendLocalStyled(ui('toastSaved'), 3000, "#00ff00");
+                    } catch (e) { /* saveForDate 已記錄並提示 */ }
                 }
             }
             return null;
@@ -1661,7 +1824,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 const today = CacheManager._makeKey(DateUtils.getDateKey());
                 if (selected.includes(today)) {
                     const currentMessages = processCurrentMessages();
-                    if (currentMessages.length > 0) { await CacheManager.saveToday(currentMessages); }
+                    if (currentMessages.length > 0) {
+                        try { await flushRecordQueue(); await CacheManager.saveToday(currentMessages); }
+                        catch (e) { /* 存檔失敗仍繼續匯出已有的緩存 */ }
+                    }
                 }
                 resolve({ action: 'export', dates: selected });
             };
@@ -1716,8 +1882,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         try {
             const data = [["Time", "ID", "Name", "Content"]];
             messages.forEach(msg => {
-                if (isFilteredMessage(msg.content, msg.type, includePrivate)) return;
-                data.push([msg.time||"", msg.id||"", msg.name||"", msg.content||""]);
+                if (isFilteredMessage(msg, includePrivate)) return;
+                data.push([formatFullDateTime(msg), msg.id||"", msg.name||"", displayContent(msg)]);
             });
             const ws = XLSX.utils.aoa_to_sheet(data);
             const wb = XLSX.utils.book_new();
@@ -1729,7 +1895,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             a.href = url;
             a.download = `chatlog_${new Date().toISOString().replace(/[:.]/g,"-")}.xlsx`;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
             window.ChatRoomSendLocalStyled(ui('toastExcelDone', data.length-1), 3000, "#00ff00");
         } catch (e) {
             logError("exportExcel", e);
@@ -1763,8 +1929,21 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // =====================================================================
     // Message normalization (shared by full-scan and incremental capture)
     // =====================================================================
+    // 每個 DOM 節點只配發一次 uid/時間戳：同一節點之後被重新正規化（匯出時重存、延後補抓）
+    // 會得到相同的 key，IndexedDB 以 put 覆寫而不會產生重複紀錄。
+    const nodeIdentity = new WeakMap();
+    function getNodeIdentity(node) {
+        let id = nodeIdentity.get(node);
+        if (!id) {
+            id = { uid: crypto.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2)}`, ts: Date.now() };
+            nodeIdentity.set(node, id);
+        }
+        return id;
+    }
+
     function normalizeChatMessageNode(msg) {
         try {
+            const ident = getNodeIdentity(msg);
             if (msg.classList?.contains("chat-room-sep-div")) {
                 const button = msg.querySelector(".chat-room-sep-header");
                 const roomName = button?.dataset?.room || "";
@@ -1773,7 +1952,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 const collapseBtn = msg.querySelector(".chat-room-sep-collapse");
                 const expanded = collapseBtn ? collapseBtn.getAttribute("aria-expanded") === "true" : true;
                 const sepText = `˅${iconText ? iconText + " - " : ""}${roomName}`.trim();
-                return { time: new Date().toISOString(), id: "", name: "", content: sepText, msgid: `sep_${roomName}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, type: "separator", roomName, color: "#8100E7", expanded, _ts: Date.now(), _uid: crypto.randomUUID?.() || `sep_${Date.now()}_${Math.random()}` };
+                return { time: new Date().toISOString(), id: "", name: "", content: sepText, msgid: `sep_${roomName}_${ident.ts}_${ident.uid.slice(0,8)}`, type: "separator", roomName, color: "#8100E7", expanded, _ts: ident.ts, _uid: ident.uid };
             }
             if (msg.matches?.("a.beep-link")) return null;
             if (!msg.dataset) return null;
@@ -1809,7 +1988,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 }
             } else {
                 const clone = msg.cloneNode(true);
-                clone.querySelectorAll('.chat-room-message-popup, .chat-room-metadata, .ChatMessageName, .chat-room-message-original').forEach(el => el.remove());
+                clone.querySelectorAll('.chat-room-message-popup, .chat-room-metadata, .ChatMessageName, .chat-room-message-original, .ReplyButton').forEach(el => el.remove());
                 clone.querySelectorAll(CHE_HEAVY_SELECTOR).forEach(el => el.remove());
                 clone.querySelectorAll('img').forEach(img => img.replaceWith(document.createTextNode(imgToText(img))));
                 content = (clone.textContent || clone.innerText || "").trim();
@@ -1828,11 +2007,12 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             // 聊天室沒有顯示的內容不記錄：匯出只反映聊天室實際看到的內容。
             if (msg.dataset.cheHiddenMessage === "1") return null;
 
+            noteAnomaly("擷取訊息", content.length, msg.className || "");
             content = sanitizeContent(content);
             const messageType = detectMessageType(msg, content);
             const labelColor = getLabelColor(msg, nameButton);
             const className = Array.from(msg.classList||[]).join(" ");
-            const record = { time: normalizedTime, id: senderId, name: senderName, content, direction, msgid: msgidAttr, type: messageType, color: labelColor, className, roomName: window.ChatRoomData?.Name || "", _ts: Date.now(), _uid: crypto.randomUUID?.() || `${Date.now()}_${Math.random()}` };
+            const record = { time: normalizedTime, id: senderId, name: senderName, content, direction, msgid: msgidAttr, type: messageType, color: labelColor, className, roomName: window.ChatRoomData?.Name || "", _ts: ident.ts, _uid: ident.uid };
             record.category = classifyCategory(record);
             // 擷取當下節點尚無內文 span（可能還在被其他模組重組）→ 標記為「不完整」
             if (!contentSpan && !isBceNotif && nameButton) record._incomplete = true;
@@ -1863,12 +2043,27 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     let captureReconcileTick = 0;
     const capturedNodes = new WeakSet();
 
+    // 寫入失敗（配額滿、資料庫暫時不可用…）的紀錄先留在記憶體，下一次寫入時一併重試；
+    // 上限 300 筆、每筆最多重試 5 次，避免無限累積或反覆卡在同一筆。
+    const pendingWrites = [];
+    const PENDING_MAX = 300, PENDING_TRIES = 5;
     function queueRecord(record) {
         if (!record || currentMode !== "cache") return;
         const date = DateUtils.getDateKey();
-        recordWriteChain = recordWriteChain
-            .then(() => CacheManager.saveForDate([record], date))
-            .catch(e => { logError("queueRecord", e); });
+        recordWriteChain = recordWriteChain.then(async () => {
+            const items = pendingWrites.splice(0, pendingWrites.length);
+            items.push({ record, date, tries: 0 });
+            const byDate = new Map();
+            items.forEach(it => { if (!byDate.has(it.date)) byDate.set(it.date, []); byDate.get(it.date).push(it); });
+            for (const [d, list] of byDate) {
+                try { await CacheManager.saveForDate(list.map(it => it.record), d); }
+                catch (e) {
+                    // saveForDate 已記錄錯誤並提示，這裡只負責保留重試
+                    list.forEach(it => { if (++it.tries < PENDING_TRIES) pendingWrites.push(it); });
+                    while (pendingWrites.length > PENDING_MAX) pendingWrites.shift();
+                }
+            }
+        }).catch(e => { logError("queueRecord", e); });
     }
 
     function flushRecordQueue() { return recordWriteChain; }
@@ -2005,7 +2200,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                         ? (body.innerText || body.textContent || "").trim()
                         : (() => {
                             const clone = node.cloneNode(true);
-                            clone.querySelectorAll(".ChatMessageName,.chat-room-message-popup,.chat-room-metadata").forEach(el => el.remove());
+                            clone.querySelectorAll(".ChatMessageName,.chat-room-message-popup,.chat-room-metadata,.ReplyButton").forEach(el => el.remove());
                             return (clone.innerText || clone.textContent || "").trim();
                         })();
                     if (!visibleBody) node.dataset.cheHiddenMessage = "1";
@@ -2065,7 +2260,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 
     function saveCHESettings() {
         cheSettings.mode = currentMode;
-        localStorage.setItem(CHE_SETTINGS_KEY, JSON.stringify(cheSettings));
+        try { localStorage.setItem(CHE_SETTINGS_KEY, JSON.stringify(cheSettings)); }
+        catch (e) { logError("saveCHESettings", e); }
     }
 
     function applyBallVisibility() {
@@ -2428,6 +2624,11 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // =====================================================================
     function waitForLogin() {
         if (window.Player?.MemberNumber !== undefined) return Promise.resolve();
+        if (!modApi) {   // 沒有 bcModSdk 時無法 hook，退回輪詢
+            return new Promise(resolve => {
+                const t = setInterval(() => { if (window.Player?.MemberNumber !== undefined) { clearInterval(t); resolve(); } }, 500);
+            });
+        }
         return new Promise(resolve => {
             const remove = modApi.hookFunction("LoginResponse", 0, (args, next) => {
                 const result = next(args);
