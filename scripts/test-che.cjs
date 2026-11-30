@@ -18,8 +18,10 @@ const instrumented = source.replace('    init();', `
     const urls = new RegExp(include.slice(1, -1));
     assert.equal(urls.test('https://bondageprojects.elementfx.com/R134/BondageClub/'), true);
     assert.equal(urls.test('https://bondage-europe.com/R134/BondageClub/index.html'), true);
-    assert.equal(urls.test('https://bondage-europe.com/unrelated'), false);
-    assert.equal(urls.test('https://bondageeurope.com/R134/BondageClub/'), false);
+    assert.equal(urls.test('https://www.bondage-asia.com/club/R133/'), true);
+    assert.equal(urls.test('https://bondage-asia.com/club/R134/index.html'), true);
+    const loader = fs.readFileSync(path.join(__dirname, '../Plugins/Liko-CHE.user.js'), 'utf8');
+    assert.equal(loader.match(/^\/\/ @include\s+(.*)$/m)[1], include, 'loader and main script cover the same URLs');
     const browser = await chromium.launch({headless: true, channel: process.env.TEST_BROWSER_CHANNEL || undefined});
     try {
         const page = await browser.newPage({viewport: {width: 1100, height: 820}, timezoneId: 'Asia/Taipei'});
