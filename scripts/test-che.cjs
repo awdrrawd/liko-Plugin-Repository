@@ -83,17 +83,18 @@ const instrumented = source.replace('    init();', `
         assert.equal(normalized.missingRoom, '');
         assert.equal(normalized.filledRoom, 'Actual room');
         assert.equal(normalized.lce, null, 'full log replaces LCE preview');
-        assert.equal(normalized.localFiltered, true);
+        assert.equal(normalized.localFiltered, false);
 
         const saved = await page.evaluate(async () => {
             window.ChatRoomCreateElement = () => {};
             window.ChatRoomResize = () => {};
             window.ChatRoomAppendChat = node => document.getElementById('TextAreaChatLog').append(node);
-            window.ChatRoomMessage = data => {
+            window.ChatRoomMessageDisplay = data => {
                 const node = document.createElement('div');
                 node.className = 'ChatMessage ChatMessageLocalMessage'; node.textContent = data.Content;
                 ChatRoomAppendChat(node);
             };
+            window.ChatRoomMessage = data => ChatRoomMessageDisplay(data);
             window.ServerAccountBeep = data => FriendListBeepLog.push(data);
             window.ServerSend = () => {};
             che.setApi({hookFunction(name, priority, callback) {
@@ -104,7 +105,9 @@ const instrumented = source.replace('    init();', `
             document.getElementById('TextAreaChatLog').innerHTML =
                 '<div class="ChatMessage ChatMessageChat" data-time="23:59" data-sender="456"><button class="ChatMessageName">Bob</button>: <span class="chat-room-message-content" msgid="yesterday">before midnight</span></div>' +
                 '<div class="ChatMessage ChatMessageChat" data-time="00:01" data-sender="456"><button class="ChatMessageName">Bob</button>: <span class="chat-room-message-content" msgid="today">after midnight</span></div>';
-            che.toggleMode();
+            localStorage.removeItem('che_settings_v1');
+            che.loadCHESettings();
+            che.startCaptureObserver();
             const log = document.getElementById('TextAreaChatLog');
             let scans = 0;
             const query = log.querySelectorAll.bind(log);
@@ -149,6 +152,55 @@ const instrumented = source.replace('    init();', `
         });
         assert.equal(delayedRoom, 'Delayed room', 'rebuilding the container preserves delayed separator completion');
 
+        const beepCases = await page.evaluate(async () => {
+            FriendListBeepParseMessage = message => message.startsWith('{') ? JSON.parse(message) : {text:message};
+            for (const reactionRemove of [false, true]) ServerAccountBeep({MemberNumber:456, MemberName:'Bob',
+                Time:new Date(), Id:`reaction-${reactionRemove}`,
+                Message:JSON.stringify({text:'👍', metadata:{messageType:'Reaction', reactionRemove}})});
+            ServerAccountBeep({MemberNumber:456, MemberName:'Bob',Time:new Date(),Id:'empty',Message:''});
+            ServerAccountBeep({MemberNumber:456, MemberName:'Bob',Time:new Date(),Id:'empty-room',Message:'',ChatRoomName:'Room A'});
+            ChatRoomMessageDisplay({Content:'direct temporary warning',Timeout:5000});
+            ChatRoomMessage({Content:'ordinary command output'});
+            await Promise.resolve();
+            await che.flushWriteBuffer();
+            const dates = await che.CacheManager.getAvailableDates();
+            const records = await che.CacheManager.getMessagesForDates(dates.map(date => date.dateKey));
+            const exported = che.processCurrentMessages();
+            return {records, exported, oldReactionFiltered:che.isFilteredMessage({category:'beep',beepType:'Reaction'},true)};
+        });
+        assert.equal(beepCases.records.some(row => row.beepType === 'Reaction'), false);
+        assert.equal(beepCases.oldReactionFiltered, true);
+        assert.equal(beepCases.records.find(row => row.msgid === 'beep_empty').content, 'Beep received (no message)');
+        assert.equal(beepCases.records.find(row => row.msgid === 'beep_empty-room').roomName, 'Room A');
+        assert.equal(beepCases.records.find(row => row.msgid === 'beep_empty-room').content, 'Beep received (no message)');
+        assert.equal(beepCases.records.some(row => row.content === 'direct temporary warning'), false);
+        assert.equal(beepCases.exported.some(row => row.content === 'direct temporary warning'), false);
+        assert.equal(beepCases.records.some(row => row.content === 'ordinary command output'), true);
+
+        const resumed = await page.evaluate(async () => {
+            che.toggleMode();
+            ChatRoomMessage({Content:'paused local output'});
+            ServerAccountBeep({MemberNumber:456,MemberName:'Bob',Time:new Date(),Id:'paused',Message:'paused beep'});
+            che.toggleMode();
+            ChatRoomMessage({Content:'new local output'});
+            ServerAccountBeep({MemberNumber:456,MemberName:'Bob',Time:new Date(),Id:'resumed',Message:'new beep'});
+            await Promise.resolve();
+            await che.flushWriteBuffer();
+            const exported = che.processCurrentMessages();
+            // Cache manager's pre-export save must not bypass the pause boundary.
+            await che.CacheManager.saveRecords(exported);
+            che.captureExistingMessages();
+            await che.flushWriteBuffer();
+            const dates = await che.CacheManager.getAvailableDates();
+            const records = await che.CacheManager.getMessagesForDates(dates.map(date => date.dateKey));
+            return {records, exported};
+        });
+        assert.equal(resumed.records.some(row => row.content.startsWith('paused')), false);
+        assert.equal(resumed.records.some(row => row.content === 'new local output'), true);
+        assert.equal(resumed.records.some(row => row.content === 'new beep'), true);
+        assert.equal(resumed.exported.some(row => row.content === 'paused beep'), true, 'explicit export retains visible/current log data');
+        assert.equal(resumed.exported.some(row => row.content === 'paused local output'), true);
+
         const excel = await page.evaluate(async record => {
             window.XLSX = {utils: {
                 aoa_to_sheet(rows) { window.excelRows = rows; return {}; },
@@ -158,8 +210,8 @@ const instrumented = source.replace('    init();', `
             return {rows:window.excelRows, privateExcluded:che.isFilteredMessage(record, false),
                 beepsExcluded:che.getBeepRecords().every(row => che.isFilteredMessage(row, false))};
         }, normalized.whisper);
-        assert.deepEqual(excel.rows[0], ['Time', 'Sender ID', 'Target ID', 'Name', 'Direction', 'Content']);
-        assert.deepEqual(excel.rows[1].slice(1, 5), ['123', '456', 'Bob', 'outgoing']);
+        assert.deepEqual(excel.rows[0], ['Time', 'ID', 'Name', 'Content', 'Target ID', 'Direction']);
+        assert.deepEqual(excel.rows[1].slice(1), ['123', 'Bob', 'hello', '456', 'outgoing']);
         assert.equal(excel.privateExcluded && excel.beepsExcluded, true);
 
         await page.evaluate(() => { che.injectStyles(); che.addUI(); });

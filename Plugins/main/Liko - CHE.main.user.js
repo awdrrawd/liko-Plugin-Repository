@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.7.1
+// @version      2.7.2
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,18 +17,18 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.7.1";
+    const MOD_VER = "2.7.2";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
     let modApi;
     let updateModeUI = () => {};
 
-    window.cheErrorCount = 0;
+    let cheErrorCount = 0;
     // 同一處、同一訊息 10 秒內只印一次，避免持續失敗時 console 被洗版（並累計被略過的次數）。
     const _logState = new Map();
     function logError(location, error) {
-        window.cheErrorCount++;
+        cheErrorCount++;
         const sig = location + "|" + String(error?.message || error).slice(0, 120);
         const now = Date.now();
         const st = _logState.get(sig);
@@ -36,7 +36,7 @@
         const skipped = st ? st.skipped : 0;
         _logState.set(sig, { ts: now, skipped: 0 });
         if (_logState.size > 50) _logState.delete(_logState.keys().next().value);
-        console.error(`[CHE-${window.cheErrorCount}] ${location}:`, error, skipped ? `(另有 ${skipped} 次相同錯誤已略過)` : "");
+        console.error(`[CHE-${cheErrorCount}] ${location}:`, error, skipped ? `(另有 ${skipped} 次相同錯誤已略過)` : "");
     }
 
     function isZh() {
@@ -68,7 +68,8 @@
             cacheMsgCount:n=>`(${n} 條訊息)`,
             titleChat:"聊天室記錄",titleCache:"緩存HTML",
             whisperTo:"悄悄話給",whisperFrom:"悄悄話來自",
-            toastXlsxFail:"[CHE] ❌ XLSX庫未載入",toastNoMsg:"[CHE] ❗ 沒有訊息可匯出",
+            beepTo:"向對方發出呼叫（無文字）",beepFrom:"收到呼叫（無文字）",
+            toastXlsxFail:"[CHE] ❌ XLSX庫未載入",toastNoMsg:"[CHE] ❗ 沒有訊息可匯出",toastNoSave:"[CHE] ❗ 沒有可保存的訊息",
             toastExcelWait:"[CHE] 💾 正在生成Excel，請稍候...",
             toastExcelDone:n=>`[CHE] ✅ Excel匯出完成！${n} 條訊息`,
             toastExcelFail:"[CHE] ❌ Excel匯出失敗",
@@ -109,7 +110,8 @@
             cacheMsgCount:n=>`(${n} messages)`,
             titleChat:"Chat Log",titleCache:"Cached Chat Log",
             whisperTo:"Whisper to",whisperFrom:"Whisper from",
-            toastXlsxFail:"[CHE] ❌ XLSX library not loaded",toastNoMsg:"[CHE] ❗ No messages to export",
+            beepTo:"Beep sent (no message)",beepFrom:"Beep received (no message)",
+            toastXlsxFail:"[CHE] ❌ XLSX library not loaded",toastNoMsg:"[CHE] ❗ No messages to export",toastNoSave:"[CHE] ❗ No messages to save",
             toastExcelWait:"[CHE] 💾 Generating Excel, please wait...",
             toastExcelDone:n=>`[CHE] ✅ Excel export complete! ${n} messages`,
             toastExcelFail:"[CHE] ❌ Excel export failed",
@@ -168,11 +170,6 @@
 
     function getAccountPrefix() {
         return String(window.Player?.MemberNumber || "0");
-    }
-
-    // BC R134 的 data-time 由 ChatRoomCurrentTime() 產生，一律是 24 小時制 HH:MM，不需要處理上午/下午。
-    function normalizeTime(timeStr) {
-        return typeof timeStr === "string" ? timeStr : "";
     }
 
     // =====================================================================
@@ -443,7 +440,7 @@
         _prepareRecord(msg, dateKey) {
             const account = getAccountPrefix();
             const uid = msg._forceUid || msg.msgid || msg._uid || `${msg._ts || Date.now()}_${Math.random().toString(36).slice(2)}`;
-            msg = { ...msg }; delete msg._forceUid; delete msg._incomplete;
+            msg = { ...msg }; delete msg._forceUid; delete msg._incomplete; delete msg._cacheExcluded;
             // 寫入前最後一道防線：不論來源，內容、字串欄位與物件欄位都不得異常膨脹。
             msg = sanitizeRow(msg);
             const accountDate = makeAccountDate(account, dateKey);
@@ -453,7 +450,8 @@
 
         // 一批訊息 → 同一個交易一次 put。
         async saveForDate(messages, dateKey) {
-            if (!messages || messages.length === 0) return 0;
+            messages = (messages || []).filter(msg => !msg._cacheExcluded);
+            if (messages.length === 0) return 0;
             try {
                 const db = await this.init();
                 const encryptedRecords = await Promise.all(messages.map(msg => this._encryptRecord(db, this._prepareRecord(msg, dateKey))));
@@ -478,14 +476,18 @@
             }
         },
 
-        async saveRecords(messages) {
+        // force=true：使用者明確要求的手動保存，不受「停用期間不補存」旗標影響。回傳實際寫入筆數。
+        async saveRecords(messages, { force = false } = {}) {
+            if (force) messages = messages.map(m => { const c = { ...m }; delete c._cacheExcluded; return c; });
             const groups = new Map();
             for (const msg of messages) {
                 const date = msgDateKey(msg) || DateUtils.getDateKey();
                 if (!groups.has(date)) groups.set(date, []);
                 groups.get(date).push(msg);
             }
-            for (const [date, rows] of groups) await this.saveForDate(rows, date);
+            let total = 0;
+            for (const [date, rows] of groups) total += await this.saveForDate(rows, date);
+            return total;
         },
 
         async getAvailableDates() {
@@ -653,10 +655,12 @@
     function isFilteredMessage(msg, includePrivate = true) {
         if (!msg) return true;
         const cat = categoryOf(msg);
+        if (cat === "beep" && msg.beepType === "Reaction") return true;
         if (cat === "beep" || cat === "whisper") return !includePrivate;
+        // 保險：若外部 toast 腳本把 CHE 自己的提示寫進聊天室，不當成聊天紀錄（無發話者且以 [CHE] 開頭）。
+        if (!msg.name && typeof msg.content === "string" && msg.content.startsWith("[CHE]")) return true;
         // 舊緩存殘留的外層分隔線假訊息（v2.6.x 以前擷取到的 .chat-room-sep）；7 天後自然消失，可連同本行移除。
         if (/(^|\s)chat-room-sep(\s|$)/.test(msg.className || "")) return true;
-        if (msg.transient || (!msg.name && cat === 'system' && /\bChatMessageLocalMessage\b/.test(msg.className || ''))) return true;
         return false;
     }
 
@@ -1611,10 +1615,11 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 const currentMessages = processCurrentMessages();
                 if (currentMessages.length > 0) {
                     try {
-                        await CacheManager.saveRecords(currentMessages);
-                        notify('toastSaved');
+                        const saved = await CacheManager.saveRecords(currentMessages, { force: true });
+                        if (saved > 0) notify('toastSaved');
+                        else notify('toastNoSave', 'warn');
                     } catch { /* saveForDate 已記錄並提示 */ }
-                }
+                } else notify('toastNoSave', 'warn');
             }
             return null;
         }
@@ -1707,10 +1712,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         if (!(await ensureXlsx())) { notify('toastXlsxFail', 'err'); return; }
         notify('toastExcelWait', 'warn');
         try {
-            const data = [["Time", "Sender ID", "Target ID", "Name", "Direction", "Content"]];
+            const data = [["Time", "ID", "Name", "Content", "Target ID", "Direction"]];
             records.forEach(msg => {
                 if (isFilteredMessage(msg, includePrivate)) return;
-                data.push([formatDateTime(msg), msg.id || "", msg.targetId || "", msg.name || "", msg.direction || "", msg.content || ""]);
+                data.push([formatDateTime(msg), msg.id || "", msg.name || "", msg.content || "", msg.targetId || "", msg.direction || ""]);
             });
             const ws = XLSX.utils.aoa_to_sheet(data);
             const wb = XLSX.utils.book_new();
@@ -1763,6 +1768,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     const sourceIdentity = new WeakMap();
     const transientNodes = new WeakSet();
     const capturedBeeps = new WeakSet();
+    const cacheExcludedSources = new WeakSet();
     let transientMessageDepth = 0;
     let recordSeq = 0;
     function getSourceIdentity(node) {
@@ -1779,19 +1785,20 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         if (!Number.isFinite(ts)) return null;
         const parsed = typeof window.FriendListBeepParseMessage === 'function'
             ? window.FriendListBeepParseMessage(entry.Message || '') : { text: entry.Message || '' };
+        if (parsed.metadata?.messageType === 'Reaction') return null;
         const ident = getSourceIdentity(entry);
         const outgoing = entry.Sent === true;
         const peer = String(entry.MemberNumber ?? '');
         const self = getAccountPrefix();
-        const content = parsed.text || entry.ChatRoomName || '';
-        if (!content) return null;
+        const content = parsed.text || ui(outgoing ? 'beepTo' : 'beepFrom');
         return { time: new Date(ts).toISOString(), id: outgoing ? self : peer,
             targetId: outgoing ? peer : self, name: entry.MemberName || peer,
             direction: outgoing ? 'outgoing' : 'incoming', content: sanitizeContent(content),
             category: 'beep', msgid: `beep_${entry.Id || ident.uid}`,
             beepType: parsed.metadata?.messageType || 'Message',
             roomName: entry.ChatRoomName || '', color: '#5b8def',
-            _ts: ts, _seq: ident.seq, _uid: ident.uid };
+            _ts: ts, _seq: ident.seq, _uid: ident.uid,
+            _cacheExcluded: cacheExcludedSources.has(entry) || (!cheSettings.cacheEnabled && !capturedBeeps.has(entry)) };
     }
 
     function getBeepRecords() {
@@ -1801,7 +1808,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     function captureBeeps() {
         if (!cheSettings.cacheEnabled) return;
         for (const entry of window.FriendListBeepLog || []) {
-            if (capturedBeeps.has(entry)) continue;
+            if (capturedBeeps.has(entry) || cacheExcludedSources.has(entry)) continue;
             const record = normalizeBeep(entry);
             if (!record) continue;
             queueRecord(record);
@@ -1832,7 +1839,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             if (msg.classList?.contains("chat-room-sep-div")) return normalizeSeparator(msg, ident, finalPass);
             if (!msg.dataset || transientNodes.has(msg)) return null;
 
-            const normalizedTime = normalizeTime(msg.dataset.time);
+            // BC R134 的 data-time 由 ChatRoomCurrentTime() 產生，一律是 24 小時制 HH:MM。
+            const normalizedTime = typeof msg.dataset.time === "string" ? msg.dataset.time : "";
             const senderId = msg.dataset.sender || "";
             const nameButton = msg.querySelector(".ChatMessageName");
             const senderName = nameButton ? (nameButton.innerText || nameButton.textContent || "").trim() : "";
@@ -1901,7 +1909,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 : undefined;
             const record = { time: normalizedTime, id: senderId, targetId: String(msg.dataset.target || ''), name: senderName, content, direction, msgid: msgidAttr,
                 category, color: getLabelColor(msg, nameButton), className, roomName: window.ChatRoomData?.Name || "",
-                _ts: ident.ts, _seq: ident.seq, _uid: ident.uid };
+                _ts: ident.ts, _seq: ident.seq, _uid: ident.uid,
+                _cacheExcluded: cacheExcludedSources.has(msg) || (!cheSettings.cacheEnabled && !capturedNodes.has(msg)) };
             // 擷取當下節點尚無內文 span（可能還在被其他模組重組）→ 標記為「不完整」
             if (!finalPass && !contentSpan && !isBceNotif && nameButton) record._incomplete = true;
             return record;
@@ -1953,7 +1962,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     const PENDING_MAX = 300, PENDING_TRIES = 5;
 
     function queueRecord(record) {
-        if (!record || !cheSettings.cacheEnabled) return;
+        if (!record || record._cacheExcluded || !cheSettings.cacheEnabled) return;
         writeBuffer.push({ record, date: msgDateKey(record) || DateUtils.getDateKey(), tries: 0 });
         if (writeBuffer.length >= WRITE_BATCH_MAX) flushWriteBuffer();
         else if (!writeTimer) writeTimer = setTimeout(flushWriteBuffer, WRITE_DELAY_MS);
@@ -2027,7 +2036,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 
     function queueHookedNode(node, preparedRecord) {
         if (!(node instanceof HTMLElement) || !cheSettings.cacheEnabled) return;
-        if (capturedNodes.has(node)) return;
+        if (capturedNodes.has(node) || cacheExcludedSources.has(node)) return;
         const record = preparedRecord || normalizeChatMessageNode(node);
         if (!record) return;
         capturedNodes.add(node);
@@ -2112,7 +2121,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             return result;
         });
         captureHooksInstalled = true;
-        modApi.hookFunction('ChatRoomMessage', 0, (args, next) => {
+        modApi.hookFunction('ChatRoomMessageDisplay', 0, (args, next) => {
             const temporary = Number(args[0]?.Timeout) > 0;
             if (temporary) transientMessageDepth++;
             try { return next(args); }
@@ -2208,6 +2217,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         RC: 1350,
         LCB_X: 460,
 
+
+        // R134 的 PreferenceRegisterExtensionSetting 要求 load / run / click 皆為函式（unload 為選用，exit 在離開時必呼叫）。
         load() {},
 
         run() {
@@ -2227,8 +2238,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 ? "氣球顯示與否不影響緩存，緩存設定為獨立開關"
                 : "Ball visibility does not affect caching — they are independent",
                 desc2: zh
-                ? "緩存資料存於 IndexedDB，超過 7 天自動清除，停用後不再記錄新訊息（現有資料保留）"
-                : "Cache is stored in IndexedDB, auto-cleaned after 7 days. Disabling stops new recording; existing data is kept.",
+                ? "緩存資料存於 IndexedDB，超過 7 天自動清除，重新啟用不補存停用期間訊息；手動匯出目前畫面仍可包含這些訊息"
+                : "Cache is stored in IndexedDB, auto-cleaned after 7 days. Resuming does not backfill paused messages; explicit current-view exports may still include them.",
                 desc3: zh
                 ? "HTML 匯出支援搜尋、過濾、類型分類及逐行刪除等便利功能"
                 : "HTML export supports search, filtering, type categories, and per-row deletion",
@@ -2285,7 +2296,6 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             if (MouseIn(bx, y.btn3, btnW, btnH)) { export_DB_HTML();   return; }
         },
 
-        unload() {},
         exit() {}
     };
 
@@ -2413,7 +2423,20 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         updateButtonColors();
     }
 
+    // 重新啟用時建立起點，不把停用期間仍留在畫面或 beep log 的訊息補存。
+    // 顯式匯出目前畫面仍可包含這些訊息，但所有 DB 寫入共用 _cacheExcluded 檢查。
+    function excludeUncapturedSources() {
+        for (const node of DOMCache.getMessages()) {
+            if (!capturedNodes.has(node)) cacheExcludedSources.add(node);
+        }
+        for (const entry of window.FriendListBeepLog || []) {
+            if (!capturedBeeps.has(entry)) cacheExcludedSources.add(entry);
+        }
+    }
+
     function toggleMode() {
+        if (!cheSettings.cacheEnabled) excludeUncapturedSources();
+        else captureObserver?.takeRecords().forEach(mutation => mutation.addedNodes.forEach(captureAddedTree));
         cheSettings.cacheEnabled = !cheSettings.cacheEnabled;
         saveCHESettings();
         if (cheSettings.cacheEnabled) startCaptureObserver();
@@ -2481,7 +2504,6 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                     load:   () => EXT_SCREEN.load(),
                     run:    () => EXT_SCREEN.run(),
                     click:  () => EXT_SCREEN.click(),
-                    unload: () => EXT_SCREEN.unload(),
                     exit:   () => EXT_SCREEN.exit(),
                 });
             });
