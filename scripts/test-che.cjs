@@ -201,6 +201,39 @@ const instrumented = source.replace('    init();', `
         assert.equal(resumed.exported.some(row => row.content === 'paused beep'), true, 'explicit export retains visible/current log data');
         assert.equal(resumed.exported.some(row => row.content === 'paused local output'), true);
 
+        const replaced = await page.evaluate(async () => {
+            che.toggleMode();
+            const original = document.createElement('div');
+            original.className = 'ChatMessage ChatMessageChat';
+            original.dataset.sender = '456';
+            original.innerHTML = '<button class="ChatMessageName">Bob</button>: <span class="chat-room-message-content" msgid="paused-replaced">same text</span>';
+            document.getElementById('TextAreaChatLog').append(original);
+            che.toggleMode();
+            const clone = original.cloneNode(true);
+            original.replaceWith(clone);
+            const newMessage = clone.cloneNode(true);
+            newMessage.querySelector('[msgid]').setAttribute('msgid', 'new-same-text');
+            ChatRoomAppendChat(newMessage);
+            await Promise.resolve();
+            await che.flushWriteBuffer();
+            // The cache manager also saves a fresh normalization of current DOM nodes.
+            const exported = che.processCurrentMessages();
+            await che.CacheManager.saveRecords(exported);
+            const dates = await che.CacheManager.getAvailableDates();
+            const records = await che.CacheManager.getMessagesForDates(dates.map(date => date.dateKey));
+            const account = Player.MemberNumber;
+            let otherAccountExcluded;
+            try {
+                Player.MemberNumber = 789;
+                otherAccountExcluded = che.normalizeChatMessageNode(clone, true)._cacheExcluded;
+            } finally { Player.MemberNumber = account; }
+            return {records, exported, otherAccountExcluded};
+        });
+        assert.equal(replaced.records.some(row => row.msgid === 'paused-replaced'), false, 'replacement cannot bypass pause exclusion');
+        assert.equal(replaced.records.some(row => row.msgid === 'new-same-text'), true, 'new ID with identical text remains recordable');
+        assert.equal(replaced.exported.some(row => row.msgid === 'paused-replaced'), true, 'explicit current-view export is unchanged');
+        assert.equal(replaced.otherAccountExcluded, false, 'excluded message IDs are account scoped');
+
         const excel = await page.evaluate(async record => {
             window.XLSX = {utils: {
                 aoa_to_sheet(rows) { window.excelRows = rows; return {}; },

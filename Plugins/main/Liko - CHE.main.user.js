@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.7.3
+// @version      2.7.4
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.7.3";
+    const MOD_VER = "2.7.4";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
@@ -1769,6 +1769,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     const transientNodes = new WeakSet();
     const capturedBeeps = new WeakSet();
     const cacheExcludedSources = new WeakSet();
+    // DOM 被外掛重建後仍按帳號與訊息 ID 排除；不按內文判斷，避免誤擋新訊息。
+    const cacheExcludedMessageIds = new Set();
     let transientMessageDepth = 0;
     let recordSeq = 0;
     function getSourceIdentity(node) {
@@ -1910,7 +1912,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             const record = { time: normalizedTime, id: senderId, targetId: String(msg.dataset.target || ''), name: senderName, content, direction, msgid: msgidAttr,
                 category, color: getLabelColor(msg, nameButton), className, roomName: window.ChatRoomData?.Name || "",
                 _ts: ident.ts, _seq: ident.seq, _uid: ident.uid,
-                _cacheExcluded: cacheExcludedSources.has(msg) || (!cheSettings.cacheEnabled && !capturedNodes.has(msg)) };
+                _cacheExcluded: cacheExcludedSources.has(msg)
+                    || (msgidAttr !== '' && cacheExcludedMessageIds.has(JSON.stringify([getAccountPrefix(), msgidAttr])))
+                    || (!cheSettings.cacheEnabled && !capturedNodes.has(msg)) };
             // 擷取當下節點尚無內文 span（可能還在被其他模組重組）→ 標記為「不完整」
             if (!finalPass && !contentSpan && !isBceNotif && nameButton) record._incomplete = true;
             return record;
@@ -2428,7 +2432,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // 顯式匯出目前畫面仍可包含這些訊息，但所有 DB 寫入共用 _cacheExcluded 檢查。
     function excludeUncapturedSources() {
         for (const node of DOMCache.getMessages()) {
-            if (!capturedNodes.has(node)) cacheExcludedSources.add(node);
+            if (capturedNodes.has(node)) continue;
+            cacheExcludedSources.add(node);
+            const msgid = node.querySelector('span[msgid]')?.getAttribute('msgid');
+            if (msgid) cacheExcludedMessageIds.add(JSON.stringify([getAccountPrefix(), msgid]));
         }
         for (const entry of window.FriendListBeepLog || []) {
             if (!capturedBeeps.has(entry)) cacheExcludedSources.add(entry);
