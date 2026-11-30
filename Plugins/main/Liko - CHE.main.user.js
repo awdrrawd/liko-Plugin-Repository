@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.7.2
+// @version      2.7.3
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.7.2";
+    const MOD_VER = "2.7.3";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
@@ -69,7 +69,7 @@
             titleChat:"聊天室記錄",titleCache:"緩存HTML",
             whisperTo:"悄悄話給",whisperFrom:"悄悄話來自",
             beepTo:"向對方發出呼叫（無文字）",beepFrom:"收到呼叫（無文字）",
-            toastXlsxFail:"[CHE] ❌ XLSX庫未載入",toastNoMsg:"[CHE] ❗ 沒有訊息可匯出",toastNoSave:"[CHE] ❗ 沒有可保存的訊息",
+            toastXlsxFail:"[CHE] ❌ XLSX庫未載入",toastNoMsg:"[CHE] ❗ 沒有訊息可匯出",toastNoSave:"[CHE] ❗ 沒有可保存的訊息",toastBallHidden:"[CHE] 💾 浮懸球已隱藏，可至「偏好設定 → 拓展設定」重新開啟",
             toastExcelWait:"[CHE] 💾 正在生成Excel，請稍候...",
             toastExcelDone:n=>`[CHE] ✅ Excel匯出完成！${n} 條訊息`,
             toastExcelFail:"[CHE] ❌ Excel匯出失敗",
@@ -111,7 +111,7 @@
             titleChat:"Chat Log",titleCache:"Cached Chat Log",
             whisperTo:"Whisper to",whisperFrom:"Whisper from",
             beepTo:"Beep sent (no message)",beepFrom:"Beep received (no message)",
-            toastXlsxFail:"[CHE] ❌ XLSX library not loaded",toastNoMsg:"[CHE] ❗ No messages to export",toastNoSave:"[CHE] ❗ No messages to save",
+            toastXlsxFail:"[CHE] ❌ XLSX library not loaded",toastNoMsg:"[CHE] ❗ No messages to export",toastNoSave:"[CHE] ❗ No messages to save",toastBallHidden:"[CHE] 💾 Floating ball hidden. Re-enable it in Preferences → Extension Settings",
             toastExcelWait:"[CHE] 💾 Generating Excel, please wait...",
             toastExcelDone:n=>`[CHE] ✅ Excel export complete! ${n} messages`,
             toastExcelFail:"[CHE] ❌ Excel export failed",
@@ -1518,8 +1518,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 .che-ball-row{display:flex;align-items:center;gap:8px}
 .che-ball{width:60px;height:60px;cursor:pointer;border-radius:50%;background:#95a5a6;color:#fff;border:none;opacity:.5;box-shadow:0 8px 32px rgba(149,165,166,.4);transition:all .4s cubic-bezier(.175,.885,.32,1.275);font-size:24px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px);user-select:none}
 .che-ball:hover{opacity:1;transform:scale(1.1) rotate(5deg);box-shadow:0 12px 48px rgba(149,165,166,.4)}
-#chatlogger-container.che-cache .che-ball{background:#644CB0;box-shadow:0 8px 32px rgba(100,76,176,.4)}
-#chatlogger-container.che-cache .che-ball:hover{box-shadow:0 12px 48px rgba(100,76,176,.4)}
+#chatlogger-container.che-cache-on .che-ball{background:#644CB0;box-shadow:0 8px 32px rgba(100,76,176,.4)}
+#chatlogger-container.che-cache-on .che-ball:hover{box-shadow:0 12px 48px rgba(100,76,176,.4)}
 .che-ball.che-pulse{animation:che-pulse 1s ease-in-out infinite}
 @keyframes che-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
 #chatlogger-toolbar{display:none;position:absolute;bottom:70px;left:0;background:linear-gradient(135deg,rgba(44,62,80,.95) 0%,rgba(52,73,94,.95) 100%);backdrop-filter:blur(15px);padding:15px;border-radius:12px;box-shadow:0 15px 35px rgba(0,0,0,.3);flex-direction:column;gap:10px;min-width:180px;max-height:var(--che-toolbar-height,60vh);overflow-y:auto;border:1px solid rgba(255,255,255,.1);user-select:none}
@@ -2381,9 +2381,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             cheSettings.showBall = false;
             saveCHESettings();
             applyBallVisibility();
+            notify("toastBallHidden", "warn");
         };
 
-        const updateButtonColors = () => container.classList.toggle("che-cache", cheSettings.cacheEnabled);
+        const updateButtonColors = () => container.classList.toggle("che-cache-on", cheSettings.cacheEnabled);
         const updateModeButton = () => {
             const on = cheSettings.cacheEnabled;
             btnMode.textContent = ui(on ? 'btnModeCache' : 'btnModeStopped');
