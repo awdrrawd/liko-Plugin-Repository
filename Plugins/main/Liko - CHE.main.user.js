@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.7.0
+// @version      2.7.1
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,12 +17,12 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.7.0";
+    const MOD_VER = "2.7.1";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
     let modApi;
-    let currentMode = "stopped";
+    let updateModeUI = () => {};
 
     window.cheErrorCount = 0;
     // 同一處、同一訊息 10 秒內只印一次，避免持續失敗時 console 被洗版（並累計被略過的次數）。
@@ -87,7 +87,9 @@
             onboardLines:[
                 ["💾", "點擊浮懸球展開工具列"],
                 ["📥", "匯出當前聊天記錄為 HTML 或 Excel"],
-                ["🗄️", "緩存最多 7 天記錄，隨時匯出"],
+                ["🗄️", "首次使用預設啟用緩存，最多保留 7 天；可在設定停用"],
+                ["📨", "私信取自遊戲目前保留的完整收發紀錄，不受聊天室私信顯示開關影響"],
+                ["🔑", "本機緩存的金鑰與資料存在同一瀏覽器，無法防止同網域腳本讀取"],
                 ["🗑️", "可清除聊天室畫面（不影響緩存）"],
                 ["⚙️", "浮懸球可隱藏，並在拓展設定頁重新顯示"],
             ],
@@ -126,7 +128,9 @@
             onboardLines:[
                 ["💾", "Click the floating ball to open the toolbar"],
                 ["📥", "Export current chat as HTML or Excel"],
-                ["🗄️", "Cache up to 7 days of logs for later export"],
+                ["🗄️", "Caching starts enabled on first use; keeps 7 days and can be disabled in Settings"],
+                ["📨", "Beeps use the full sent/received log currently retained by the game, regardless of chat display settings"],
+                ["🔑", "The cache key is stored in this browser with the data; same-origin scripts can read it"],
                 ["🗑️", "Clear the chat view (cache is unaffected)"],
                 ["⚙️", "The ball can be hidden / re-shown in Extension Settings"],
             ],
@@ -141,7 +145,7 @@
     }
 
     // =====================================================================
-    // 統一提示出口：優先用 BC_toast_system；它沒載入時退回自己的小提示，
+    // 統一提示出口：BC_toast_system 把提示放在 body，並不追加聊天室訊息；未載入時使用自己的提示。
     // 不使用 ChatRoomSendLocal（那會在聊天室畫面留下訊息，反被 CHE 自己擷取）。
     // 提示失敗絕不影響核心功能。
     // =====================================================================
@@ -474,8 +478,14 @@
             }
         },
 
-        async saveToday(messages) {
-            return this.saveForDate(messages, DateUtils.getDateKey());
+        async saveRecords(messages) {
+            const groups = new Map();
+            for (const msg of messages) {
+                const date = msgDateKey(msg) || DateUtils.getDateKey();
+                if (!groups.has(date)) groups.set(date, []);
+                groups.get(date).push(msg);
+            }
+            for (const [date, rows] of groups) await this.saveForDate(rows, date);
         },
 
         async getAvailableDates() {
@@ -613,22 +623,10 @@
         return xlsxLoading;
     }
 
-    // 固定的系統提示（BCX 教學等）：只過濾「沒有發話者」的系統訊息，玩家聊天提到同樣文字不受影響。
-    const CHE_SYSTEM_NOISE = ["BCX commands tutorial", "BCX also provides", "(输入 /help 查看命令列表)"];
-
     // =====================================================================
-    // 訊息分類：唯一的推導點，只看 BC 實際的節點 class，不看內文關鍵字。
-    // 擷取時算一次存進紀錄（record.category），匯出與篩選直接讀，不在渲染時重算。
-    // 順序有意義：beep 節點同時帶 LocalMessage/NonDialogue；進出訊息同時帶 Action/NonDialogue
-    // （ChatMessageEnterLeave 必須先於 ChatMessageAction，否則「進出」永遠不會成立）。
+    // 分類以節點 class 為準；私訊與進出訊息須先於一般系統／動作訊息判斷。
+    // LCE 文字辨識只用於沒有完整私信來源的環境及舊緩存，不用於擷取完整私信。
     // =====================================================================
-    // 私訊判斷不綁死特定 class 名稱：節點 class 只要「含」beep / whisper（不分大小寫）就算，
-    // 這樣其他插件換通道、換命名（bce-beep-*、xxx-whisper）也不會漏過濾。
-    // 查證過 BC R134 與 LCE：聊天室節點上帶這兩個字的只有 ChatMessageBeep / ChatMessageWhisper，
-    // friend-list-beep-*、bce-whisper-input 等都不在聊天節點上，不會誤判。
-    // 節點內部的子元素（如 LCE 的 a.lce-beep-from）由 normalize 另外檢查。
-    // LCE_BEEP_RE 只為了救已存進緩存、被誤標成 system 的舊紀錄（LCE /beep 回顯的 class 沒有 beep 字樣），
-    // 7 天後可連同移除。
     const LCE_BEEP_RE = /^\(→ .+ \(\d+\): /;
     function classify(className, content, name) {
         const t = new Set(String(className || "").split(/\s+/));
@@ -658,8 +656,7 @@
         if (cat === "beep" || cat === "whisper") return !includePrivate;
         // 舊緩存殘留的外層分隔線假訊息（v2.6.x 以前擷取到的 .chat-room-sep）；7 天後自然消失，可連同本行移除。
         if (/(^|\s)chat-room-sep(\s|$)/.test(msg.className || "")) return true;
-        const content = msg.content || "";
-        if (!msg.name && CHE_SYSTEM_NOISE.some(f => content.includes(f))) return true;
+        if (msg.transient || (!msg.name && cat === 'system' && /\bChatMessageLocalMessage\b/.test(msg.className || ''))) return true;
         return false;
     }
 
@@ -702,7 +699,7 @@
             const read = el => el
                 ? (el.style?.getPropertyValue("--label-color") || getComputedStyle(el).getPropertyValue("--label-color") || "").trim()
                 : "";
-            return read(msg) || read(nameButton) || msg.querySelector('[style*="color"]')?.style.color || "#000";
+            return read(nameButton) || read(msg) || msg.querySelector('[style*="color"]')?.style.color || "#000";
         } catch (e) { logError("getLabelColor", e); return "#000"; }
     }
 
@@ -775,7 +772,7 @@ body { font-family:sans-serif; background:var(--bg-color); color:var(--text-colo
 body.light .chat-row { --resolved-name:color-mix(in srgb,var(--name-color),#241c2d 42%); background:color-mix(in srgb,var(--row-bg),#fff 58%); box-shadow:0 1px 0 rgba(48,32,60,.05); }
 .chat-meta { display:flex; flex-direction:column; align-items:flex-end; width:70px; font-size:0.8em; margin-right:8px; flex-shrink:0; }
 .chat-time { color:var(--muted-text); }
-.chat-id { font-weight:bold; }
+.chat-id { font-weight:bold; max-width:100%; overflow-wrap:anywhere; }
 .chat-content { flex:1; white-space:pre-wrap; word-wrap:break-word; color:var(--text-color); }
 .with-accent { border-left:4px solid transparent; }
 .separator-row { position:sticky; top:var(--sticky-top,88px); z-index:60; background:var(--separator-bg); border-left:4px solid var(--separator-border); text-align:center; font-weight:bold; padding:8px; margin:4px 0; border-radius:8px; box-shadow:0 3px 10px rgba(0,0,0,.18); transition:opacity 0.2s; }
@@ -842,10 +839,11 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 `;
 
     function buildExportHead(title) {
-        return `
-<html>
+        return `<!DOCTYPE html>
+<html lang="${isZh() ? 'zh-Hant' : 'en'}">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>${EXPORT_CSS}</style>
 </head>
@@ -1111,7 +1109,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         function rowsForPrivacySelection() {
             var ids = selectedPrivacyIds();
             if (!ids.length) return [];
-            return allChatRows.filter(function(row){ return ids.indexOf(originalRowId(row).toLowerCase()) !== -1; });
+            return allChatRows.filter(function(row){
+                return originalRowId(row).split(/\s*→\s*/).some(function(id){ return ids.indexOf(id.toLowerCase()) !== -1; });
+            });
         }
 
         document.getElementById('maskIdsBtn').addEventListener('click', function(){
@@ -1122,6 +1122,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 var contentEl = row.querySelector('.chat-content');
                 if (contentEl && row.__privacyOriginalContent === undefined) row.__privacyOriginalContent = contentEl.innerHTML;
                 el.textContent = t('maskedId');
+                row.__id = undefined;
                 el.classList.add('privacy-masked');
                 row.querySelectorAll('.user-name').forEach(function(nameEl){
                     nameEl.textContent = t('maskedName');
@@ -1397,7 +1398,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 
         if (rowType === 'beep') {
             bgColor = 'rgba(91,141,239,0.1)'; borderColor = '#5b8def';
-            content = `<span class="beep-msg">${linkifyContent(msg.content)}</span>`;
+            const peer = msg.direction ? `<span class="user-name">${escapeHtml(msg.name || '')}</span> ${msg.direction === 'outgoing' ? '←' : '→'} ` : '';
+            content = `${peer}<span class="beep-msg">${linkifyContent(msg.content)}</span>`;
         } else if (rowType === 'whisper') {
             const prefix = ui(msg.direction === 'outgoing' ? 'whisperTo' : 'whisperFrom');
             content = `<span style="color:var(--resolved-name);font-style:italic;">${escapeHtml(prefix)}</span> <span class="user-name" style="color:var(--resolved-name)">${escapeHtml(msg.name)}</span>: <span style="color:var(--text-color)">${linkifyContent(msg.content)}</span>`;
@@ -1416,7 +1418,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             <div class="chat-row with-accent" data-type="${escapeHtml(String(rowType))}" data-ts="${Number(msg._ts) || 0}" data-player-name="${escapeHtml(msg.name || '')}" style="--row-bg:${safeCssColor(bgColor)};--row-accent:${safeCssColor(borderColor)};--name-color:${safeCssColor(adjustedColor)};">
                 <div class="chat-meta">
                     <span class="chat-time">${escapeHtml(msgTimeHM(msg))}</span>
-                    <span class="chat-id">${escapeHtml(msg.id || '')}</span>
+                    <span class="chat-id">${escapeHtml(msg.id || '')}${msg.targetId ? ' → ' + escapeHtml(msg.targetId) : ''}</span>
                 </div>
                 <div class="chat-content">${content}</div>
                 <button class="row-del" title="Delete">&#x2715;</button>
@@ -1508,7 +1510,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 .che-action.html{background:linear-gradient(135deg,#3498db 0%,#2980b9 100%)}
 .che-action.excel{background:linear-gradient(135deg,#16a085 0%,#1abc9c 100%)}
 .che-action.del{background:linear-gradient(135deg,#e74c3c 0%,#c0392b 100%)}
-#chatlogger-container{position:fixed;bottom:20px;left:20px;z-index:1000}
+#chatlogger-container{position:fixed;bottom:100px;left:20px;z-index:1001}
 .che-ball-row{display:flex;align-items:center;gap:8px}
 .che-ball{width:60px;height:60px;cursor:pointer;border-radius:50%;background:#95a5a6;color:#fff;border:none;opacity:.5;box-shadow:0 8px 32px rgba(149,165,166,.4);transition:all .4s cubic-bezier(.175,.885,.32,1.275);font-size:24px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px);user-select:none}
 .che-ball:hover{opacity:1;transform:scale(1.1) rotate(5deg);box-shadow:0 12px 48px rgba(149,165,166,.4)}
@@ -1516,7 +1518,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 #chatlogger-container.che-cache .che-ball:hover{box-shadow:0 12px 48px rgba(100,76,176,.4)}
 .che-ball.che-pulse{animation:che-pulse 1s ease-in-out infinite}
 @keyframes che-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
-#chatlogger-toolbar{display:none;position:absolute;bottom:70px;left:0;background:linear-gradient(135deg,rgba(44,62,80,.95) 0%,rgba(52,73,94,.95) 100%);backdrop-filter:blur(15px);padding:15px;border-radius:12px;box-shadow:0 15px 35px rgba(0,0,0,.3);flex-direction:column;gap:10px;min-width:180px;border:1px solid rgba(255,255,255,.1);user-select:none}
+#chatlogger-toolbar{display:none;position:absolute;bottom:70px;left:0;background:linear-gradient(135deg,rgba(44,62,80,.95) 0%,rgba(52,73,94,.95) 100%);backdrop-filter:blur(15px);padding:15px;border-radius:12px;box-shadow:0 15px 35px rgba(0,0,0,.3);flex-direction:column;gap:10px;min-width:180px;max-height:var(--che-toolbar-height,60vh);overflow-y:auto;border:1px solid rgba(255,255,255,.1);user-select:none}
 #chatlogger-toolbar.open{display:flex}
 .che-tb-btn{padding:10px 15px;font-size:14px;text-align:left;font-weight:600;color:#fff;border:none;border-radius:8px;cursor:pointer;transition:all .3s;white-space:nowrap;box-shadow:0 4px 15px rgba(0,0,0,.2);user-select:none}
 .che-tb-btn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 8px 25px rgba(0,0,0,.3)}
@@ -1609,7 +1611,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 const currentMessages = processCurrentMessages();
                 if (currentMessages.length > 0) {
                     try {
-                        await CacheManager.saveToday(currentMessages);
+                        await CacheManager.saveRecords(currentMessages);
                         notify('toastSaved');
                     } catch { /* saveForDate 已記錄並提示 */ }
                 }
@@ -1657,10 +1659,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 if (dates.length === 0) { notify(action === 'delete' ? 'cacheAlertDelete' : 'cacheAlertExport', 'warn'); return; }
                 busy = true;
                 // 匯出含今天時，先把畫面上的訊息併入緩存；停用緩存時不得寫入（「停用後不再記錄新訊息」）。
-                if (action !== 'delete' && currentMode === "cache" && dates.includes(CacheManager._makeKey(DateUtils.getDateKey()))) {
+                if (action !== 'delete' && cheSettings.cacheEnabled && dates.includes(CacheManager._makeKey(DateUtils.getDateKey()))) {
                     const currentMessages = processCurrentMessages();
                     if (currentMessages.length > 0) {
-                        try { await flushRecordQueue(); await CacheManager.saveToday(currentMessages); }
+                        try { await flushWriteBuffer(); await CacheManager.saveRecords(currentMessages); }
                         catch { /* 存檔失敗仍繼續匯出已有的緩存 */ }
                     }
                 }
@@ -1674,7 +1676,6 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 
     // =====================================================================
     // 匯出入口
-    //   （名稱 export_DB_HTML / exportChatAsHTML / exportExcel 由偏好設定頁直接呼叫，不改名）
     // =====================================================================
     async function export_DB_HTML() {
         const result = await showDateSelector();
@@ -1706,10 +1707,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         if (!(await ensureXlsx())) { notify('toastXlsxFail', 'err'); return; }
         notify('toastExcelWait', 'warn');
         try {
-            const data = [["Time", "ID", "Name", "Content"]];
+            const data = [["Time", "Sender ID", "Target ID", "Name", "Direction", "Content"]];
             records.forEach(msg => {
                 if (isFilteredMessage(msg, includePrivate)) return;
-                data.push([formatDateTime(msg), msg.id || "", msg.name || "", msg.content || ""]);
+                data.push([formatDateTime(msg), msg.id || "", msg.targetId || "", msg.name || "", msg.direction || "", msg.content || ""]);
             });
             const ws = XLSX.utils.aoa_to_sheet(data);
             const wb = XLSX.utils.book_new();
@@ -1753,37 +1754,66 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     }
 
     // =====================================================================
-    // 擷取層
-    //   訊息來源只有一條：#TextAreaChatLog 的直接子節點（BC 的 ChatRoomAppendChat）。
-    //   MutationObserver（只看 childList，不用 subtree）→ 正規化 → 去重 → 緩衝 → 批次寫入。
-    //   - 聊天室畫面重建（ChatRoomCreateElement）時由 hook 立即重新掛上 observer；
-    //     另有一個低頻保險計時器補掃漏網節點。
-    //   - beep 也是 appendChild 進同一個 chatLog，不需要另外 hook ServerAccountBeep。
-    //   - BCX 擋下訊息後可能留下「有外框、無內文」的節點：正規化時內容為空就略過，
-    //     不必 hook ChatRoomMessage、也不必往 BC 的節點上寫標記。
+    // 聊天由 DOM 擷取；私信由 FriendListBeepLog 擷取。兩條來源共用日期、去重與批次寫入。
+    // 遊戲的暫時訊息在建立時辨識，不將即將消失的提示永久存入緩存。
     // =====================================================================
 
-    // 每個 DOM 節點只配發一次 uid／時間戳／序號：同一節點之後被重新正規化（匯出時重存、延後補抓）
-    // 會得到相同的 key，IndexedDB 以 put 覆寫而不會產生重複紀錄。
-    // 序號 seq 用來排序「同一毫秒內擷取的一批訊息」（例如開啟緩存時一次補掃整個聊天室，
-    // 含分隔線與其下的訊息），否則同 _ts 的紀錄只能依隨機 uid 排序而被打散。
-    const nodeIdentity = new WeakMap();
-    let nodeSeq = 0;
-    function getNodeIdentity(node) {
-        let id = nodeIdentity.get(node);
+    // DOM 節點與私信 log 物件各保留穩定的 uid／時間戳／序號。
+    // 重複匯出、延後補抓及緩存寫入共用 key；seq 保持同毫秒內訊息的原始順序。
+    const sourceIdentity = new WeakMap();
+    const transientNodes = new WeakSet();
+    const capturedBeeps = new WeakSet();
+    let transientMessageDepth = 0;
+    let recordSeq = 0;
+    function getSourceIdentity(node) {
+        let id = sourceIdentity.get(node);
         if (!id) {
-            id = { uid: crypto.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2)}`, ts: Date.now(), seq: ++nodeSeq };
-            nodeIdentity.set(node, id);
+            id = { uid: crypto.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2)}`, ts: Date.now(), seq: ++recordSeq };
+            sourceIdentity.set(node, id);
         }
         return id;
     }
 
+    function normalizeBeep(entry) {
+        const ts = new Date(entry.Time).getTime();
+        if (!Number.isFinite(ts)) return null;
+        const parsed = typeof window.FriendListBeepParseMessage === 'function'
+            ? window.FriendListBeepParseMessage(entry.Message || '') : { text: entry.Message || '' };
+        const ident = getSourceIdentity(entry);
+        const outgoing = entry.Sent === true;
+        const peer = String(entry.MemberNumber ?? '');
+        const self = getAccountPrefix();
+        const content = parsed.text || entry.ChatRoomName || '';
+        if (!content) return null;
+        return { time: new Date(ts).toISOString(), id: outgoing ? self : peer,
+            targetId: outgoing ? peer : self, name: entry.MemberName || peer,
+            direction: outgoing ? 'outgoing' : 'incoming', content: sanitizeContent(content),
+            category: 'beep', msgid: `beep_${entry.Id || ident.uid}`,
+            beepType: parsed.metadata?.messageType || 'Message',
+            roomName: entry.ChatRoomName || '', color: '#5b8def',
+            _ts: ts, _seq: ident.seq, _uid: ident.uid };
+    }
+
+    function getBeepRecords() {
+        return (window.FriendListBeepLog || []).map(normalizeBeep).filter(Boolean);
+    }
+
+    function captureBeeps() {
+        if (!cheSettings.cacheEnabled) return;
+        for (const entry of window.FriendListBeepLog || []) {
+            if (capturedBeeps.has(entry)) continue;
+            const record = normalizeBeep(entry);
+            if (!record) continue;
+            queueRecord(record);
+            capturedBeeps.add(entry);
+        }
+    }
+
     // 分隔線（內層 .chat-room-sep-div）。房名與圖示由 ChatRoomSep.SetRoomData 在分隔線建立「之後」才填入，
-    // 剛插入 DOM 時可能還是空的：此時標記為不完整，稍後重抓（finalPass 時改用 ChatRoomData.Name）。
+    // 剛插入 DOM 時可能還是空的：此時標記為不完整，稍後重抓；仍缺房名就留空，不借用目前房名。
     function normalizeSeparator(node, ident, finalPass) {
         const button = node.querySelector(".chat-room-sep-header");
-        let roomName = button?.dataset?.room || "";
-        if (!roomName && finalPass) roomName = window.ChatRoomData?.Name || "";
+        const roomName = button?.dataset?.room || "";
         const iconSpan = button?.querySelector(".chat-room-sep-image span");
         const iconText = iconSpan ? (iconSpan.innerText || iconSpan.textContent || "") : "";
         const collapseBtn = node.querySelector(".chat-room-sep-collapse");
@@ -1798,9 +1828,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
 
     function normalizeChatMessageNode(msg, finalPass = false) {
         try {
-            const ident = getNodeIdentity(msg);
+            const ident = getSourceIdentity(msg);
             if (msg.classList?.contains("chat-room-sep-div")) return normalizeSeparator(msg, ident, finalPass);
-            if (!msg.dataset) return null;
+            if (!msg.dataset || transientNodes.has(msg)) return null;
 
             const normalizedTime = normalizeTime(msg.dataset.time);
             const senderId = msg.dataset.sender || "";
@@ -1822,13 +1852,18 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 _clone.querySelectorAll(CHE_HEAVY_SELECTOR).forEach(el => el.remove());
                 _clone.querySelectorAll('img').forEach(img => img.replaceWith(document.createTextNode(imgToText(img))));
                 content = (_clone.textContent || _clone.innerText || "").trim();
-                if (originContentSpan) {
-                    const originContent = (originContentSpan.textContent || originContentSpan.innerText || "").trim();
-                    content = content + '\n' + originContent;
-                }
             } else {
                 const clone = msg.cloneNode(true);
-                clone.querySelectorAll('.chat-room-message-popup, .chat-room-metadata, .ChatMessageName, .chat-room-message-original, .ReplyButton').forEach(el => el.remove());
+                clone.querySelectorAll('.chat-room-message-popup, .chat-room-metadata, .chat-room-message-reply, .chat-room-message-original, .ReplyButton').forEach(el => el.remove());
+                // 名字之前是遊戲的聊天／悄悄話標籤。用 DOM 邊界移除，避免依賴翻譯字串或內文中的冒號。
+                const label = clone.querySelector('.ChatMessageName');
+                if (label && /\bChatMessage(Chat|Whisper)\b/.test(msg.className || '')) {
+                    const prefix = document.createRange();
+                    prefix.setStart(clone, 0);
+                    prefix.setEndAfter(label);
+                    prefix.deleteContents();
+                }
+                clone.querySelectorAll('.ChatMessageName').forEach(el => el.remove());
                 clone.querySelectorAll(CHE_HEAVY_SELECTOR).forEach(el => el.remove());
                 clone.querySelectorAll('img').forEach(img => img.replaceWith(document.createTextNode(imgToText(img))));
                 content = (clone.textContent || clone.innerText || "").trim();
@@ -1836,6 +1871,9 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 if (nameButton && /\bChatMessage(Chat|Whisper)\b/.test(msg.className || "")) {
                     content = content.replace(/^[:：]\s*/, "");
                 }
+            }
+            if (originContentSpan && content) {
+                content += '\n' + (originContentSpan.textContent || '').trim();
             }
             if (content === '[🌐]' || content.startsWith('[🌐] ')) {
                 const originalText = msg.getAttribute('bce-original-text');
@@ -1854,16 +1892,18 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             // 所以子元素 class 含 beep 也算。
             const isBeepNode = isBceNotif || !!msg.querySelector('[class*="beep" i]');
             const category = isBeepNode ? "beep" : classify(className, content, senderName);
+            // 有完整遊戲紀錄時只使用該來源，避免 BC／LCE 的預覽重複入庫。
+            if (category === 'beep' && Array.isArray(window.FriendListBeepLog)) return null;
             // 悄悄話方向以「發話者是不是自己」判斷：BC 的 beep 節點在收到時也會設 data-target，
             // 不能用「有沒有 target」。
             const direction = category === "whisper"
                 ? (senderId === String(window.Player?.MemberNumber) ? "outgoing" : "incoming")
                 : undefined;
-            const record = { time: normalizedTime, id: senderId, name: senderName, content, direction, msgid: msgidAttr,
+            const record = { time: normalizedTime, id: senderId, targetId: String(msg.dataset.target || ''), name: senderName, content, direction, msgid: msgidAttr,
                 category, color: getLabelColor(msg, nameButton), className, roomName: window.ChatRoomData?.Name || "",
                 _ts: ident.ts, _seq: ident.seq, _uid: ident.uid };
             // 擷取當下節點尚無內文 span（可能還在被其他模組重組）→ 標記為「不完整」
-            if (!contentSpan && !isBceNotif && nameButton) record._incomplete = true;
+            if (!finalPass && !contentSpan && !isBceNotif && nameButton) record._incomplete = true;
             return record;
         } catch (e) {
             logError("normalizeChatMessageNode", e);
@@ -1897,7 +1937,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             if (record) entries.push({ node, record });
         });
         estimateTimestamps(entries);
-        return entries.map(e => e.record);
+        return entries.map(e => e.record).concat(getBeepRecords()).sort((a, b) => a._ts - b._ts || a._seq - b._seq);
     }
 
     // ---- 寫入：緩衝 → 單一交易批次 put ----
@@ -1913,8 +1953,8 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     const PENDING_MAX = 300, PENDING_TRIES = 5;
 
     function queueRecord(record) {
-        if (!record || currentMode !== "cache") return;
-        writeBuffer.push({ record, date: DateUtils.getDateKey(), tries: 0 });
+        if (!record || !cheSettings.cacheEnabled) return;
+        writeBuffer.push({ record, date: msgDateKey(record) || DateUtils.getDateKey(), tries: 0 });
         if (writeBuffer.length >= WRITE_BATCH_MAX) flushWriteBuffer();
         else if (!writeTimer) writeTimer = setTimeout(flushWriteBuffer, WRITE_DELAY_MS);
     }
@@ -1940,9 +1980,6 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         recordWriteChain = recordWriteChain.then(() => writeItems(items)).catch(e => logError("flushWriteBuffer", e));
         return recordWriteChain;
     }
-
-    // 立即送出緩衝並等寫入完成（停用緩存、匯出前使用；偏好設定頁也呼叫這個名稱）。
-    function flushRecordQueue() { return flushWriteBuffer(); }
 
     // ---- 去重 ----
     // 某些模組（或遊戲本身）會在訊息節點插入後把它換成另一個節點，舊節點當下只有
@@ -1981,17 +2018,17 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     let captureObserver = null;
     let observedChatLog = null;
     let captureTimer = null;
-    let captureTickMs = 1000;          // 有 ChatRoomCreateElement hook 時放寬為 10 秒
+    let captureHooksInstalled = false;
     const capturedNodes = new WeakSet();
 
     function commitHookedNode(node, record) {
         if (Deduper.accept(node, record)) queueRecord(record);
     }
 
-    function queueHookedNode(node) {
-        if (!(node instanceof HTMLElement) || currentMode !== "cache") return;
+    function queueHookedNode(node, preparedRecord) {
+        if (!(node instanceof HTMLElement) || !cheSettings.cacheEnabled) return;
         if (capturedNodes.has(node)) return;
-        const record = normalizeChatMessageNode(node);
+        const record = preparedRecord || normalizeChatMessageNode(node);
         if (!record) return;
         capturedNodes.add(node);
 
@@ -1999,7 +2036,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             const capturedAt = record._ts;
             setTimeout(() => {
                 try {
-                    if (currentMode !== "cache") return;
+                    if (!cheSettings.cacheEnabled) { capturedNodes.delete(node); return; }
                     if (!node.isConnected) return;               // 已被替換，交給新節點
                     const fresh = normalizeChatMessageNode(node, true);
                     if (!fresh) return;
@@ -2013,25 +2050,35 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     }
 
     function captureAddedTree(node) {
-        if (!(node instanceof HTMLElement) || currentMode !== "cache") return;
+        if (!(node instanceof HTMLElement) || !cheSettings.cacheEnabled) return;
         if (node.matches?.(MSG_SELECTOR)) queueHookedNode(node);
         // 分隔線的內層 .chat-room-sep-div 在剛加入的外層節點裡面
-        node.querySelectorAll?.(MSG_SELECTOR).forEach(queueHookedNode);
+        node.querySelectorAll?.(MSG_SELECTOR).forEach(child => queueHookedNode(child));
     }
 
     function captureExistingMessages() {
-        if (currentMode !== "cache") return;
-        DOMCache.getMessages().forEach(queueHookedNode);
+        if (!cheSettings.cacheEnabled) return;
+        const entries = DOMCache.getMessages().map(node => ({ node, record: normalizeChatMessageNode(node) }))
+            .filter(entry => entry.record);
+        estimateTimestamps(entries);
+        for (const { node, record } of entries) {
+            if (capturedNodes.has(node)) continue;
+            // 後續匯出與延後擷取都沿用同一個推算日期。
+            getSourceIdentity(node).ts = record._ts;
+            queueHookedNode(node, record);
+        }
+        captureBeeps();
     }
 
     function connectCaptureObserver() {
+        if (!cheSettings.cacheEnabled) return false;
         const chatLog = DOMCache.getChatLog();
         if (!chatLog) return false;
         if (captureObserver && observedChatLog === chatLog) return true;
         captureObserver?.disconnect();
         observedChatLog = chatLog;
         captureObserver = new MutationObserver(mutations => {
-            if (currentMode !== "cache") return;
+            if (!cheSettings.cacheEnabled) return;
             mutations.forEach(mutation => mutation.addedNodes.forEach(captureAddedTree));
         });
         captureObserver.observe(chatLog, { childList: true });
@@ -2040,33 +2087,62 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     }
 
     function startCaptureObserver() {
+        if (!cheSettings.cacheEnabled) return;
         connectCaptureObserver();
-        if (!captureTimer) {
-            // 保險：聊天室被重建但 hook 沒觸發、或其他模組事後塞入節點時補掃。
-            // 只處理 WeakSet 尚未見過的節點，成本很低。
+        if (!captureHooksInstalled && !captureTimer) {
+            // 無 SDK 時只檢查容器是否被替換；原容器的新訊息由 observer 接收。
             captureTimer = setInterval(() => {
-                try { if (connectCaptureObserver()) captureExistingMessages(); }
+                try { connectCaptureObserver(); captureBeeps(); }
                 catch (e) { logError("captureObserver.reconnect", e); }
-            }, captureTickMs);
+            }, 1000);
         }
-        captureExistingMessages();
+        captureBeeps();
     }
 
     function installCaptureHooks() {
         if (!modApi || typeof window.ChatRoomCreateElement !== "function") return;
         modApi.hookFunction("ChatRoomCreateElement", 0, (args, next) => {
             const result = next(args);
-            try { connectCaptureObserver(); } catch (e) { logError("hook.ChatRoomCreateElement", e); }
+            try { connectCaptureObserver(); positionToolbar(); } catch (e) { logError("hook.ChatRoomCreateElement", e); }
             return result;
         });
-        captureTickMs = 10000;
+        modApi.hookFunction('ChatRoomResize', 0, (args, next) => {
+            const result = next(args);
+            positionToolbar();
+            return result;
+        });
+        captureHooksInstalled = true;
+        modApi.hookFunction('ChatRoomMessage', 0, (args, next) => {
+            const temporary = Number(args[0]?.Timeout) > 0;
+            if (temporary) transientMessageDepth++;
+            try { return next(args); }
+            finally { if (temporary) transientMessageDepth--; }
+        });
+        modApi.hookFunction('ChatRoomAppendChat', 0, (args, next) => {
+            if (transientMessageDepth && args[0]) transientNodes.add(args[0]);
+            return next(args);
+        });
+        const syncBeeps = () => {
+            try { captureBeeps(); } catch (e) { logError('captureBeeps', e); }
+        };
+        modApi.hookFunction('ServerAccountBeep', 0, (args, next) => {
+            const result = next(args);
+            syncBeeps();
+            return result;
+        });
+        // BC 與 LCE 都先 ServerSend，再同步追加 log；microtask 在兩者完成後讀取。
+        modApi.hookFunction('ServerSend', 0, (args, next) => {
+            const result = next(args);
+            if (args[0] === 'AccountBeep') queueMicrotask(syncBeeps);
+            return result;
+        });
     }
 
     // =====================================================================
     // CHE Settings (localStorage)
     // =====================================================================
     const CHE_SETTINGS_KEY = "che_settings_v1";
-    const CHE_DEFAULT_SETTINGS = { showBall: true, cacheEnabled: true, mode: "stopped", onboarded: false };
+    const CHE_DEFAULT_SETTINGS = { showBall: true, cacheEnabled: true, onboarded: false };
     let cheSettings = { ...CHE_DEFAULT_SETTINGS };
 
     function loadCHESettings() {
@@ -2079,14 +2155,17 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 const key = localStorage.key(i);
                 if (key?.startsWith("che_temp_data_")) localStorage.removeItem(key);
             }
-            currentMode = cheSettings.mode === "cache" && cheSettings.cacheEnabled ? "cache" : "stopped";
-            cheSettings.mode = currentMode;
+            // 舊版 mode 決定實際是否記錄；遷移不可意外重新啟用已停用的緩存。
+            if (Object.hasOwn(cheSettings, 'mode')) {
+                cheSettings.cacheEnabled = cheSettings.mode === 'cache' && cheSettings.cacheEnabled === true;
+                delete cheSettings.mode;
+            }
+            cheSettings.cacheEnabled = cheSettings.cacheEnabled === true;
             localStorage.setItem(CHE_SETTINGS_KEY, JSON.stringify(cheSettings));
         } catch (e) { logError("loadCHESettings", e); }
     }
 
     function saveCHESettings() {
-        cheSettings.mode = currentMode;
         try { localStorage.setItem(CHE_SETTINGS_KEY, JSON.stringify(cheSettings)); }
         catch (e) { logError("saveCHESettings", e); }
     }
@@ -2196,17 +2275,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
                 saveCHESettings(); applyBallVisibility(); return;
             }
             if (MouseIn(lx, y.cb2, cb, cb)) {
-                cheSettings.cacheEnabled = !cheSettings.cacheEnabled;
-                saveCHESettings();
-                if (cheSettings.cacheEnabled) {
-                    currentMode = "cache";
-                    startCaptureObserver();
-                } else {
-                    currentMode = "stopped";
-                    flushRecordQueue();
-                }
-                saveCHESettings();
-                if (window.updateCHEModeBtn) window.updateCHEModeBtn();
+                toggleMode();
                 return;
             }
 
@@ -2257,6 +2326,23 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // =====================================================================
     // addUI
     // =====================================================================
+    let toolbarResizeObserver;
+    let toolbarInput;
+    function positionToolbar() {
+        const container = document.getElementById('chatlogger-container');
+        if (!container) return;
+        const input = document.getElementById('InputChat');
+        const rect = input?.getBoundingClientRect();
+        const bottom = rect?.height && rect.top < innerHeight ? Math.max(20, innerHeight - rect.top + 12) : 20;
+        container.style.bottom = `${bottom}px`;
+        container.style.setProperty('--che-toolbar-height', `${Math.max(60, innerHeight - bottom - 110)}px`);
+        if (toolbarInput !== input) {
+            toolbarResizeObserver?.disconnect();
+            toolbarInput = input;
+            if (input) toolbarResizeObserver?.observe(input);
+        }
+    }
+
     function addUI() {
         document.querySelector("#chatlogger-container")?.remove();
 
@@ -2287,16 +2373,14 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             applyBallVisibility();
         };
 
-        const updateButtonColors = (mode) => container.classList.toggle("che-cache", mode === "cache");
+        const updateButtonColors = () => container.classList.toggle("che-cache", cheSettings.cacheEnabled);
         const updateModeButton = () => {
-            const on = currentMode === "cache";
+            const on = cheSettings.cacheEnabled;
             btnMode.textContent = ui(on ? 'btnModeCache' : 'btnModeStopped');
             btnMode.classList.toggle("mode-on", on);
             btnMode.classList.toggle("mode-off", !on);
         };
-        // 偏好設定頁切換緩存時呼叫這個（名稱不變）；順便同步球的顏色
-        window.updateCHEModeBtn = () => { updateModeButton(); updateButtonColors(currentMode); };
-        window.updateCHEButtonColors = updateButtonColors;
+        updateModeUI = () => { updateModeButton(); updateButtonColors(); };
         updateModeButton();
 
         [btnHTML, btnExcel, btnClear, btnCache, btnMode, btnHide].forEach(btn => toolbar.appendChild(btn));
@@ -2321,24 +2405,26 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
         ballRow.append(ball, questionBtn);
         container.append(toolbar, ballRow);
         document.body.appendChild(container);
+        toolbarResizeObserver = new ResizeObserver(positionToolbar);
+        window.addEventListener('resize', positionToolbar);
+        positionToolbar();
 
         applyBallVisibility();
-        updateButtonColors(currentMode);
+        updateButtonColors();
     }
 
-    // 工具列的緩存開關。「是否緩存」曾有三個真相來源（currentMode / cheSettings.mode /
-    // cheSettings.cacheEnabled），這裡一併同步，否則重新整理後會被 loadCHESettings 改回去。
     function toggleMode() {
-        if (currentMode === "stopped") {
-            currentMode = "cache";
-            startCaptureObserver();
-        } else {
-            currentMode = "stopped";
-            flushRecordQueue();
-        }
-        cheSettings.cacheEnabled = currentMode === "cache";
+        cheSettings.cacheEnabled = !cheSettings.cacheEnabled;
         saveCHESettings();
-        window.updateCHEModeBtn?.();
+        if (cheSettings.cacheEnabled) startCaptureObserver();
+        else {
+            captureObserver?.disconnect();
+            captureObserver = null;
+            clearInterval(captureTimer);
+            captureTimer = null;
+            flushWriteBuffer();
+        }
+        updateModeUI();
     }
 
     // =====================================================================
@@ -2380,7 +2466,7 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
             installCaptureHooks();
             startCaptureObserver();
             // 分頁被隱藏／關閉前把緩衝中的訊息送出（盡力而為）
-            document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushRecordQueue(); });
+            document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushWriteBuffer(); });
             console.log(`🐈‍⬛ [CHE] ✅ v${MOD_VER} loaded`);
             cleanupLegacyV1Database();      // 內部已 try/catch；不阻塞後面的 UI 安裝
             CacheManager.cleanOldData().catch(e => logError("init.cleanOldData", e));
