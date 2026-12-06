@@ -1,8 +1,9 @@
 {
-  "updateId": "261206",
+  "updateId": "261207",
   "changelog": {
     "cn": [
     "⭐LCE⭐ 更新",
+    "新增-Profile舊式風格頁面，需至偏好設置的UI底下啟用",
     "新增-在偏好設定頁新增BCX詛咒熱修功能",
     "⭐AEE⭐ 更新",
     "新增-更衣時支援滾輪翻頁(須設定)",
@@ -12,6 +13,7 @@
     "en": [
     "⭐LCE⭐ Update",
     "Added - BCX Curse Hotkey feature to the Preferences page",
+    "Added - legacy-style profile page; this can be enabled under the UI section in preferences.",
     "⭐AEE⭐ Update",
     "Added - Wheel scrolling support while changing outfits (requires configuration)",
     "Added - BC, ECHO, SCE clothing filter support while changing outfits (requires configuration)",
