@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.7
+// @version      2.3.8
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
     // 防重複載入必須先於生命週期資源、事件與初始化。
     window.Liko = window.Liko ?? {};
     if (window.Liko.LT) return;
-    const MOD_Version = "2.3.7";
+    const MOD_Version = "2.3.8";
     window.Liko.LT = MOD_Version;
 
     // 閱讀順序：生命週期 → 靜態資源／語系 → 設定 → 共用操作 → UI → 功能 → Hook → 啟動。
@@ -327,6 +327,8 @@
             undoCountUnit:   "条记录",
             undoApplyDone:   "外观已回滚",
             undoApplySize:   "变更大小",
+            undoBaselineTag: "初始外觀",
+            undoBaselineAt:  "記錄時間",
 
             freeNoItem:      "没有束缚物品",
             freeDone:        "解除束缚",
@@ -541,6 +543,8 @@
             undoCountUnit:   "records",
             undoApplyDone:   "Appearance rolled back",
             undoApplySize:   "Change size",
+            undoBaselineTag: "Initial appearance",
+            undoBaselineAt:  "Recorded at",
 
             freeNoItem:      "has no restrained items",
             freeDone:        "removed restraints",
@@ -2640,6 +2644,22 @@
 
     const undoHistory = {};
 
+    // 初始外觀（借用安全詞「先存一份、之後不隨記錄滾動」的概念）：
+    //  - 獨立於 undoHistory，所以是 30 筆 + 1 筆，不會被 UNDO_MAX_PER_CHARACTER／UNDO_MAX_CHARACTERS 淘汰
+    //  - 只記錄 Player 自己；只在載入時存一次，之後任何操作都不會更新它
+    //  - 與 BC 內建安全詞互不干涉（不讀寫 ChatSearchSafewordAppearance）
+    const undoBaseline = {};
+
+    function captureUndoBaseline() {
+        const id = Player?.MemberNumber;
+        if (!id || undoBaseline[id] || !Player.Appearance?.length) return;
+        undoBaseline[id] = {
+            timestamp: Date.now(), changedBy: null, isBaseline: true,
+            bundle: structuredClone(ServerAppearanceBundle(Player.Appearance)),
+            pose: structuredClone(Player.ActivePoseMapping ?? {})   // 與安全詞一樣連同姿勢一起還原
+        };
+    }
+
     function saveUndoSnapshot(target, changedByNumber) {
         const id = target?.MemberNumber;
         if (!id) return;
@@ -2679,6 +2699,9 @@
     async function openUndoPanel(target) {
         const id = target?.MemberNumber;
         const history = structuredClone(undoHistory[id] || []);
+        const isSelf = id === Player?.MemberNumber;
+        const hasBaseline = isSelf && !!undoBaseline[id];
+        if (hasBaseline) history.unshift(structuredClone(undoBaseline[id]));
         if (!history?.length) { ChatRoomSendLocal(getNickname(target) + "：" + t('undoNoRecord')); return; }
 
         injectLtStyles();
@@ -2755,11 +2778,15 @@
         function updateMeta() {
             const entry = history[currentIndex];
             const timeStr = new Date(entry.timestamp).toLocaleString();
-            timeRow.textContent = t('undoChangedAt') + '：' + timeStr;
+            timeRow.textContent = (entry.isBaseline ? t('undoBaselineAt') : t('undoChangedAt')) + '：' + timeStr;
             const diff = summarizeAppearanceDiff(ServerAppearanceBundle(target.Appearance), entry.bundle);
             diffRow.textContent = (t('undoDiffPrefix')) + `+${diff.added} / −${diff.removed} / Δ${diff.changed}`;
             diffRow.title = t('undoDiffHelp');
-            counterEl.textContent = (currentIndex + 1) + " / " + history.length + " " + t('undoCountUnit');
+            // 初始外觀不計入 30 筆的編號：顯示「初始外觀」，其餘照舊顯示 n / 總數
+            const offset = hasBaseline ? 1 : 0;
+            counterEl.textContent = entry.isBaseline
+                ? "★ " + t('undoBaselineTag')
+                : (currentIndex + 1 - offset) + " / " + (history.length - offset) + " " + t('undoCountUnit');
             prevBtn.disabled = currentIndex <= 0;
             nextBtn.disabled = currentIndex >= history.length - 1;
         }
@@ -2771,20 +2798,30 @@
             // 以點擊當下的房內角色為準（預覽期間對方可能已重新進房／被重建）
             const live = resolveToolTarget(target);
             if (!live) { ChatRoomSendLocal(getNickname(target) + " " + t('notInRoom')); return; }
-            if (!hasBCItemPermission(live)) { ChatRoomSendLocal(t('noPermission') + " " + getNickname(live) + "。"); return; }
+            if (live !== Player && !hasBCItemPermission(live)) { ChatRoomSendLocal(t('noPermission') + " " + getNickname(live) + "。"); return; }
             const entry = history[currentIndex];
             const oldBundle = ServerAppearanceBundle(live.Appearance);
             try {
-                // 先在本地套用（經過 BC 驗證，與伺服器規則一致），畫面立即生效；
-                // 再把驗證後的結果推送給房間／伺服器。
+                // 別人：先在本地套用（經過 BC 驗證，與伺服器規則一致），再把驗證後的結果推送給房間／伺服器。
                 // 注意：新版 BC 已移除 OnlineID，角色識別必須使用 CharacterID（舊寫法會送出 undefined，被伺服器忽略）。
-                ServerAppearanceLoadFromBundle(live, live.AssetFamily, structuredClone(entry.bundle), Player.MemberNumber);
-                CharacterRefresh(live, false, false);
-                ServerSend("ChatRoomCharacterUpdate", {
-                    ID: live.CharacterID,
-                    ActivePose: live.ActivePose,
-                    Appearance: ServerAppearanceBundle(live.Appearance)
-                });
+                if (live === Player) {
+                    // 自己：比照 BC 安全詞（ChatRoomSafewordRevert）直接換掉整份外觀，不經過 ServerAppearanceLoadFromBundle
+                    // 的逐格驗證，所以現有的鎖／拘束／被擋住的格子都不會阻止回滾。
+                    Player.Appearance = entry.bundle
+                        .map(b => ServerBundledItemToAppearanceItem(Player.AssetFamily, structuredClone(b), { C: Player }))
+                        .filter(Boolean);
+                    if (entry.isBaseline) Player.ActivePoseMapping = structuredClone(entry.pose ?? {});
+                    CharacterRefresh(Player);
+                    ChatRoomCharacterUpdate(Player);
+                } else {
+                    ServerAppearanceLoadFromBundle(live, live.AssetFamily, structuredClone(entry.bundle), Player.MemberNumber);
+                    CharacterRefresh(live, false, false);
+                    ServerSend("ChatRoomCharacterUpdate", {
+                        ID: live.CharacterID,
+                        ActivePose: live.ActivePose,
+                        Appearance: ServerAppearanceBundle(live.Appearance)
+                    });
+                }
                 if (ChatRoomData?.Character) {
                     const idx = ChatRoomData.Character.findIndex(c => c.MemberNumber === live.MemberNumber);
                     if (idx !== -1) ChatRoomData.Character[idx].Appearance = ServerAppearanceBundle(live.Appearance);
@@ -3669,6 +3706,7 @@
         if (!(await waitForLogin()) || disposed) return;
 
         initializeStorage();
+        captureUndoBaseline(); // 載入時存一次，之後不再更新
         setupHiddenRpBtnShortcut();
         setupFreeHandsHooks();
         freeHandsTimer = setInterval(setupFreeHandsHooks, 1000);
@@ -3726,6 +3764,7 @@
             for(let i=Command.length-1;i>=0;i--) if(Command[i].Action===handleLtCommand) Command.splice(i,1);
         }
         for (const id of Object.keys(undoHistory)) delete undoHistory[id];
+        for (const id of Object.keys(undoBaseline)) delete undoBaseline[id];
         if (window.Liko.Tool?.Destroy === destroy) delete window.Liko.Tool;
         delete window.Liko.LT;
     }
