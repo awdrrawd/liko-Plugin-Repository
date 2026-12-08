@@ -3,7 +3,7 @@
 // @name:zh      Liko的自定義個人資料頁面背景
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.2.5
+// @version      1.2.6
 // @description  自定義個人資料頁面背景 | Custom Profile Background
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
 (function() {
     window.Liko = window.Liko ?? {};
     if (window.Liko.CPB) return;
-    const MOD_VER = "1.2.5";
+    const MOD_VER = "1.2.6";
     window.Liko.CPB = MOD_VER;
 
     const EN = {
@@ -127,7 +127,7 @@
                 URL.revokeObjectURL(url);
                 pendingBlobUrls.delete(url);
             } catch (e) {
-                console.warn("🐈‍⬛ [CPB] ❌ 清理 Blob URL 失敗:", e.message);
+                console.warn("🐈‍⬛ [CPB] ❌ 清理 Blob URL 失敗:", e);
             }
         }
     }
@@ -169,7 +169,7 @@
                     }
                 }
             } catch (e) {
-                console.error("🐈‍⬛ [CPB] ❌ 界面監控錯誤:", e.message);
+                console.error("🐈‍⬛ [CPB] ❌ 界面監控錯誤:", e);
                 stopInterfaceMonitoring();
             }
         }, 3000);
@@ -236,7 +236,7 @@
         return loadImage(DEFAULT_BG_URL).then(image => {
             if (disposed || request !== uiRequest) { cleanupBlobUrl(image.src); return; }
             customBG = image;
-        }).catch(error => console.warn("[CPB] Default background unavailable:", error.message));
+        }).catch(error => console.warn("[CPB] Default background unavailable:", error));
     }
 
     function getPlayerCustomBackground(character) {
@@ -280,7 +280,7 @@
                 remoteBackgroundRetryAfter.delete(remoteBackgroundRetryAfter.keys().next().value);
             }
             remoteBackgroundRetryAfter.set(imageUrl, Date.now() + 30000);
-            console.error("🐈‍⬛ [CPB] ❌ 遠程背景載入失敗:", imageUrl, error.message);
+            console.error("🐈‍⬛ [CPB] ❌ 遠程背景載入失敗:", imageUrl, error);
         } finally {
             pendingRemoteBackgrounds.delete(imageUrl);
         }
@@ -642,7 +642,7 @@
                 console.warn("🐈‍⬛ [CPB] ❌ 按鈕圖片未載入完成或無效");
             }
         } catch (e) {
-            console.error("🐈‍⬛ [CPB] ❌ 按鈕繪製失敗:", e.message);
+            console.error("🐈‍⬛ [CPB] ❌ 按鈕繪製失敗:", e);
         }
     }
 
@@ -686,7 +686,7 @@
             console.log("🐈‍⬛ [CPB] ✅ 模組註冊成功");
             return modApi;
         } catch (e) {
-            console.error("🐈‍⬛ [CPB] ❌ 初始化 modApi 失敗:", e.message);
+            console.error("🐈‍⬛ [CPB] ❌ 初始化 modApi 失敗:", e);
             return null;
         }
     }
@@ -768,7 +768,7 @@
 
                 return result;
             } catch (e) {
-                console.error("🐈‍⬛ [CPB] ❌ InformationSheetRun 處理失敗:", e.message);
+                console.error("🐈‍⬛ [CPB] ❌ InformationSheetRun 處理失敗:", e);
                 return result;
             }
         });
@@ -780,7 +780,7 @@
             try {
                 currentViewingCharacter = getCurrentViewingCharacter();
             } catch (e) {
-                console.error("🐈‍⬛ [CPB] ❌ InformationSheetLoad 處理失敗:", e.message);
+                console.error("🐈‍⬛ [CPB] ❌ InformationSheetLoad 處理失敗:", e);
             }
             return result;
         });
@@ -792,7 +792,7 @@
                 }
                 return next(args);
             } catch (e) {
-                console.error("🐈‍⬛ [CPB] ❌ InformationSheetClick 處理失敗:", e.message);
+                console.error("🐈‍⬛ [CPB] ❌ InformationSheetClick 處理失敗:", e);
                 return next(args);
             }
         });
@@ -808,7 +808,7 @@
                 }
                 return next(args);
             } catch (e) {
-                console.error("🐈‍⬛ [CPB] ❌ InformationSheetExit 處理失敗:", e.message);
+                console.error("🐈‍⬛ [CPB] ❌ InformationSheetExit 處理失敗:", e);
                 return next(args);
             }
         });
@@ -884,7 +884,7 @@
 
             console.log("🐈‍⬛ [CPB] 🗑️ 資源清理完成");
         } catch (e) {
-            console.error("🐈‍⬛ [CPB] ❌ 清理過程中出錯:", e.message);
+            console.error("🐈‍⬛ [CPB] ❌ 清理過程中出錯:", e);
         }
     }
 
@@ -923,12 +923,12 @@
                 try {
                     customBG = await loadImage(settings.imageUrl);
                 } catch (error) {
-                    console.warn("🐈‍⬛ [CPB] ❌ 載入保存的背景失敗:", error.message);
+                    console.warn("🐈‍⬛ [CPB] ❌ 載入保存的背景失敗:", error);
                     try {
                         customBG = await loadImage(DEFAULT_BG_URL);
                         // Temporary fallback only; preserve the saved URL.
                     } catch (defaultError) {
-                        console.error("🐈‍⬛ [CPB] ❌ 默認背景載入也失敗:", defaultError.message);
+                        console.error("🐈‍⬛ [CPB] ❌ 默認背景載入也失敗:", defaultError);
                     }
                 }
             } else if (!settings.imageUrl) {
@@ -936,7 +936,7 @@
                     customBG = await loadImage(DEFAULT_BG_URL);
                     // Empty settings stay empty until the user explicitly saves.
                 } catch (error) {
-                    console.error("🐈‍⬛ [CPB] ❌ 載入默認背景失敗:", error.message);
+                    console.error("🐈‍⬛ [CPB] ❌ 載入默認背景失敗:", error);
                 }
             }
 
@@ -949,7 +949,7 @@
                     throw new Error("無法獲取按鈕圖標路徑");
                 }
             } catch (error) {
-                console.warn("🐈‍⬛ [CPB] ❌ 載入按鈕圖標失敗:", error.message);
+                console.warn("🐈‍⬛ [CPB] ❌ 載入按鈕圖標失敗:", error);
                 buttonImage = null;
             }
 
@@ -961,7 +961,7 @@
             isInitialized = true;
             console.log(`🐈‍⬛ [CPB] ✅ v${MOD_VER} loaded`);
         } catch (e) {
-            console.error("🐈‍⬛ [CPB] ❌初始化失敗:", e.message);
+            console.error("🐈‍⬛ [CPB] ❌初始化失敗:", e);
             cleanup();
         }
     }

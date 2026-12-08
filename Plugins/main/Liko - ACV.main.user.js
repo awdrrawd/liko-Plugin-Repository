@@ -3,7 +3,7 @@
 // @name:zh      Liko的自動創建影片
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.5.4
+// @version      1.5.5
 // @description  Auto video player - detects video links and adds play buttons
 // @author       likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
 (function () {
     window.Liko = window.Liko ?? {};
     if (window.Liko.ACV) return;
-    const MOD_VER = "1.5.4";
+    const MOD_VER = "1.5.5";
     window.Liko.ACV = MOD_VER;
 
     if (window.LikoVideoPlayerInstance) return;
@@ -824,7 +824,7 @@ regex: new RegExp(
             });
         }
     } catch (e) {
-        console.error("❌ ACV init failed:", e.message);
+        console.error("❌ ACV init failed:", e);
     }
 
     async function initialize() {

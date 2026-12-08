@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室音樂控制器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.4.2
+// @version      1.4.3
 // @description  Chat Music Controller with playlist sharing and lyrics support
 // @author       莉柯莉絲(Likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -64,7 +64,7 @@ let disposed = false;
     }
     window.Liko = window.Liko ?? {};
     if (window.Liko.CMC) return;
-    const MOD_VER = "1.4.2";
+    const MOD_VER = "1.4.3";
     const CMC = window.Liko.CMC = { version: MOD_VER };
 
     CMC.debug = false;
@@ -1728,7 +1728,7 @@ let disposed = false;
             if (typeof ChatRoomSendLocal === 'function') {
                 ChatRoomSendLocal(`<font color="${COLORS.accent}">[CMC] ${sanitizeHTML(msg)}</font>`, timeout);
             }
-        } catch(e) { console.log('[CMC]', msg); }
+        } catch(e) { console.warn('[CMC] 本地訊息顯示失敗:', e); console.log('[CMC]', msg); }
     }
 
     // ============ UI ============

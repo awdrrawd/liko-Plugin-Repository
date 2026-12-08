@@ -3,7 +3,7 @@
 // @name:zh      快速切換混合&女性區
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.3.1
+// @version      1.3.2
 // @description  快速切換混合/女性區 | Region switch
 // @author       Likolisu & yu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "1.3.1";
+    const MOD_VER = "1.3.2";
     if (window.Liko.RegionSwitch) return;
     window.Liko.RegionSwitch = MOD_VER;
 
@@ -98,7 +98,7 @@
                 ServerPlayerExtensionSettingsSync(ES_KEY);
             }
         } catch (e) {
-            console.warn("🐈‍⬛ [Region switch] ❌ 設定儲存失敗:", e.message);
+            console.warn("🐈‍⬛ [Region switch] ❌ 設定儲存失敗:", e);
         }
     }
 

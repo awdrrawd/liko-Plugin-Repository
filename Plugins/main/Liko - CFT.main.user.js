@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室信息過濾器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.1.4
+// @version      1.1.5
 // @description  聊天室信息過濾
 // @author       Liko
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
@@ -17,7 +17,7 @@
 
 (function () {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "1.1.4";
+    const MOD_VER = "1.1.5";
     if (window.Liko.CFT) return;
     window.Liko.CFT = MOD_VER;
 
@@ -133,7 +133,7 @@
                     ServerPlayerExtensionSettingsSync(ES_KEY);
                 }
             } catch (e) {
-                console.warn("🐈‍⬛ [CFT] ❌ 設定儲存失敗:", e.message);
+                console.warn("🐈‍⬛ [CFT] ❌ 設定儲存失敗:", e);
             }
         };
         if (immediate) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } doSave(); return; }
@@ -146,7 +146,7 @@
         try {
             const saved = typeof raw === 'object' ? raw : JSON.parse(raw);
             if (saved && typeof saved === 'object') { Object.assign(settings, saved); return true; }
-        } catch (e) { console.warn("🐈‍⬛ [CFT] ❌ 設定讀取失敗，使用預設:", e.message); }
+        } catch (e) { console.warn("🐈‍⬛ [CFT] ❌ 設定讀取失敗，使用預設:", e); }
         return false;
     }
 
@@ -878,7 +878,7 @@
             return result;
         });
     } catch (e) {
-        console.error("🐈‍⬛ [CFT] ❌ Hook DrawProcess 失敗:", e.message);
+        console.error("🐈‍⬛ [CFT] ❌ Hook DrawProcess 失敗:", e);
     }
     modApi.hookFunction("ChatRoomClick", 10, (args, next) => {
         if (MouseIn(BtnX, BtnY, BtnSize, BtnSize)) { openPanel(); return; }

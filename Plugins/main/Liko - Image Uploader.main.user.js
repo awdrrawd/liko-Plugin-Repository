@@ -3,7 +3,7 @@
 // @name:zh      Liko的圖片上傳器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.6.3
+// @version      1.6.4
 // @description  Bondage Club - 上傳圖片到圖床並分享網址 + 懸停/點擊圖片放大預覽
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
 
 (function () {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "1.6.3";
+    const MOD_VER = "1.6.4";
     if (window.Liko.IMG) return;
     window.Liko.IMG = MOD_VER;
 
@@ -84,7 +84,7 @@
                 Timeout: sec
             });
         } catch (e) {
-            console.error("🐈‍⬛ [IMG] ❌ 發送本地訊息錯誤:", e.message);
+            console.error("🐈‍⬛ [IMG] ❌ 發送本地訊息錯誤:", e);
         }
     }
 
@@ -117,8 +117,8 @@
                 imageHost        = saved.imageHost        || "litterbox";
                 zoomEnabled      = saved.zoomEnabled      !== undefined ? saved.zoomEnabled      : false;
                 clickZoomEnabled = saved.clickZoomEnabled !== undefined ? saved.clickZoomEnabled : false;
-            } catch {
-                console.warn("🐈‍⬛ [IMG] ❗ ExtensionSettings 解析失敗，使用預設設定");
+            } catch (e) {
+                console.warn("🐈‍⬛ [IMG] ❗ ExtensionSettings 解析失敗，使用預設設定", e);
             }
         }
     }
@@ -205,7 +205,7 @@
                 throw new Error("Worker 返回 HTML 頁面，可能是部署問題");
             let json;
             try { json = JSON.parse(responseText); }
-            catch { throw new Error(`Worker 返回非 JSON 格式: ${responseText.substring(0, 100)}`); }
+            catch (parseError) { throw new Error(`Worker 返回非 JSON 格式: ${responseText.substring(0, 100)}`, { cause: parseError }); }
             if (!res.ok) throw new Error((json.error || `HTTP ${res.status}`) + (res.status === 429 ? ' (速率限制)' : ''));
             if (!json.success || !json.link) throw new Error(`ImgBB API 失敗: ${json.error || '未知錯誤'}`);
             return json.link;
@@ -781,7 +781,7 @@
                 repository: "https://github.com/awdrrawd/liko-Plugin-Repository"
             });
         } catch (e) {
-            console.error("🐈‍⬛ [IMG] ❌ 初始化 modApi 失敗:", e.message);
+            console.error("🐈‍⬛ [IMG] ❌ 初始化 modApi 失敗:", e);
             return;
         }
         await waitForLogin();

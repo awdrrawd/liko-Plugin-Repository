@@ -3,7 +3,7 @@
 // @name:zh      Liko的解綁女僕
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.2-1
+// @version      1.2-2
 // @description  自動回應「救我 / 救救 / help」來解除拘束，支援指定救人
 // @author       莉柯莉絲(Likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -64,7 +64,7 @@
             console.log("🐈‍⬛ [Release Maid] ✅ 註冊成功");
             return modApi;
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 初始化 modApi 失敗:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 初始化 modApi 失敗:", e);
             return null;
         }
     }
@@ -96,7 +96,7 @@
                 Sender: Player.MemberNumber
             });
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 發送本地訊息錯誤:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 發送本地訊息錯誤:", e);
         }
     }
 
@@ -117,7 +117,7 @@
             }
             return true; // 如果函數不存在，假設有權限
         } catch (e) {
-            console.warn("🐈‍⬛ [Release Maid] ❗ 權限檢查失敗:", e.message);
+            console.warn("🐈‍⬛ [Release Maid] ❗ 權限檢查失敗:", e);
             return true;
         }
     }
@@ -155,7 +155,7 @@
                 ChatRoomCharacterUpdate(C);
             }
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 解鎖失敗:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 解鎖失敗:", e);
         }
 
         return unlockedCount;
@@ -201,7 +201,7 @@
                 });
             }
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 救援操作失敗:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 救援操作失敗:", e);
         }
     }
 
@@ -269,7 +269,7 @@
                 if (target) rescue(target, "unlock");
             }
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 訊息處理錯誤:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 訊息處理錯誤:", e);
         }
     }
 
@@ -279,7 +279,7 @@
             try {
                 return modApi.hookFunction(functionName, priority, callback);
             } catch (e) {
-                console.error(`🐈‍⬛ [Release Maid] ❌ Hook ${functionName} 失敗:`, e.message);
+                console.error(`🐈‍⬛ [Release Maid] ❌ Hook ${functionName} 失敗:`, e);
                 return false;
             }
         } else {
@@ -311,7 +311,7 @@
                         console.error("🐈‍⬛ [Release Maid] ❌ ServerSocket 不可用");
                     }
                 } catch (e) {
-                    console.error("🐈‍⬛ [Release Maid] ❌ 綁定訊息監聽器失敗:", e.message);
+                    console.error("🐈‍⬛ [Release Maid] ❌ 綁定訊息監聽器失敗:", e);
                 }
             }
             return result;
@@ -329,7 +329,7 @@
                     );
                 }
             } catch (e) {
-                console.error("🐈‍⬛ [Release Maid] ❌ 繪製按鈕失敗:", e.message);
+                console.error("🐈‍⬛ [Release Maid] ❌ 繪製按鈕失敗:", e);
             }
             return result;
         });
@@ -342,7 +342,7 @@
                     sendLocalMessage(autoEnabled ? "🔓 自動救援啟用" : "🔒 自動救援停用");
                 }
             } catch (e) {
-                console.error("🐈‍⬛ [Release Maid] ❌ 按鈕點擊處理失敗:", e.message);
+                console.error("🐈‍⬛ [Release Maid] ❌ 按鈕點擊處理失敗:", e);
             }
             return next(args);
         });
@@ -409,7 +409,7 @@
                             ServerSocket.off("ChatRoomMessage", socketListener);
                             console.log("🐈‍⬛ [Release Maid] ❌ 🗑️ 訊息監聽器已移除");
                         } catch (e) {
-                            console.error("🐈‍⬛ [Release Maid] ❌ 移除監聽器失敗:", e.message);
+                            console.error("🐈‍⬛ [Release Maid] ❌ 移除監聽器失敗:", e);
                         }
                     }
                 });
@@ -423,7 +423,7 @@
             }
 
         } catch (e) {
-            console.error("🐈‍⬛ [Release Maid] ❌ 初始化失敗:", e.message);
+            console.error("🐈‍⬛ [Release Maid] ❌ 初始化失敗:", e);
         }
     }
     // === 啟動初始化 ===
