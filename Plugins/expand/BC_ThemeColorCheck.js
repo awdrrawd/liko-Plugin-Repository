@@ -6,7 +6,7 @@
 
   global.Liko = global.Liko ?? {};
   if (global.Liko.__Sys_ColorAPI__) return;   // 防重複載入（先到者勝）
-  const MOD_VER = "2.3";
+  const MOD_VER = "2.4";
 
   // ---------------------------------------------------------------------------
   // 共用小工具
@@ -42,10 +42,16 @@
     if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
     try {
       if (!_probeCtx) _probeCtx = document.createElement('canvas').getContext('2d');
+      // canvas 會忽略無效的 fillStyle、保留先前的值；單一哨兵（例如黑）分不出
+      // 「無效顏色」與「真的是黑」，所以用兩個不同哨兵各測一次，結果不一致才是無效。
       _probeCtx.fillStyle = '#000000';
       _probeCtx.fillStyle = c;
-      const v = _probeCtx.fillStyle;
-      return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+      const v1 = _probeCtx.fillStyle;
+      _probeCtx.fillStyle = '#ffffff';
+      _probeCtx.fillStyle = c;
+      const v2 = _probeCtx.fillStyle;
+      if (v1 !== v2) return null;
+      return /^#[0-9a-f]{6}$/i.test(v1) ? v1.toLowerCase() : null;
     } catch { return null; }
   }
 
@@ -103,6 +109,9 @@
   let _hooked = false;
   let _armed = false;      // 是否正在記錄
   let _lastUseAt = 0;      // 最後一次有人用宣告值路線的時間
+  let _lastFrameAt = 0;    // 最後一次 DrawProcess hook 被呼叫的時間（偵測借用的 mod 是否已卸載）
+  let _unhooks = [];       // hookFunction 回傳的解除函式
+  const STALE_FRAME_MS = 5000;
 
   // 沒人用就自動停掉，避免白白吃效能
   const IDLE_MS = 10000;
@@ -112,21 +121,23 @@
     if (!api || typeof api.hookFunction !== 'function' || typeof global.DrawRect !== 'function') return false;
 
     // priority 0 = 最內層，代表其他插件（例如主題插件）改過的顏色我們看到的是最終值
+    const keep = (off) => { if (typeof off === 'function') _unhooks.push(off); };
     const rec = (name, colorIdx) => {
-      api.hookFunction(name, 0, (args, next) => {
+      keep(api.hookFunction(name, 0, (args, next) => {
         if (_armed) {
           const hex = normalizeColor(args[colorIdx]);
           if (hex) _cur.push({ x: args[0], y: args[1], w: args[2], h: args[3], hex, fn: name });
         }
         return next(args);
-      });
+      }));
     };
     rec('DrawRect', 4);
     rec('DrawEmptyRect', 4);
     rec('DrawButton', 5);
 
     // 每幀換頁：DrawProcess 跑完後，這一幀的清單才算完整
-    api.hookFunction('DrawProcess', 0, (args, next) => {
+    keep(api.hookFunction('DrawProcess', 0, (args, next) => {
+      _lastFrameAt = Date.now();
       if (_armed) _cur = [];
       const r = next(args);
       if (_armed) {
@@ -135,20 +146,36 @@
         if (Date.now() - _lastUseAt > IDLE_MS) _armed = false; // 沒人用就休息
       }
       return r;
-    });
+    }));
 
     _hooked = true;
     _armed = true;
     _cur = [];
-    _lastUseAt = Date.now();
+    _lastUseAt = _lastFrameAt = Date.now();
     return true;
+  }
+
+  /** 解除 enableHooks 裝的 hook，回到純像素 / DOM 路線；之後可再次 enableHooks。 */
+  function disableHooks() {
+    const offs = _unhooks;
+    _unhooks = [];
+    for (const off of offs) { try { off(); } catch { /* 該 mod 已卸載，hook 早就被 SDK 清掉 */ } }
+    _hooked = false; _armed = false; _cur = []; _last = [];
+  }
+
+  // 借用的 mod 卸載後 SDK 會清掉 hook，但 _hooked 還是 true、_last 停在舊畫面。
+  // 分頁可見時 DrawProcess 每幀都會跑，久沒有幀就代表 hook 已失效。
+  document.addEventListener('visibilitychange', () => { _lastFrameAt = Date.now(); });
+  function _hooksStale() {
+    return _hooked && document.visibilityState === 'visible' && Date.now() - _lastFrameAt > STALE_FRAME_MS;
   }
 
   /** 只喚醒已由 enableHooks(modApi) 顯式安裝的 hook；查詢本身絕不註冊 SDK。 */
   function _arm() {
     _lastUseAt = Date.now();
+    if (_hooksStale()) disableHooks();
     if (!_hooked) return false;
-    if (!_armed) { _armed = true; _cur = []; }
+    if (!_armed) { _armed = true; _cur = []; _last = []; } // 閒置期間 _last 不再更新，醒來時丟掉舊畫面
     return true;
   }
 
@@ -373,6 +400,7 @@
     version: MOD_VER,
     getThemeColor,   // 純查詢，不會註冊 mod 或自行新增 hook
     enableHooks,     // 可選：借用呼叫端已註冊好的 bcModSdk modApi
+    disableHooks,    // v2.4 新增：解除 enableHooks 裝的 hook
     getUIColor,      // v2.0 新增
     getCanvasColor,
     isDark,

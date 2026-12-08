@@ -2,7 +2,7 @@
 (function () {
     window.Liko = window.Liko ?? {};
     if (window.Liko.__Sys_Toast__) return;
-    const MOD_VER = '2.0';
+    const MOD_VER = '2.1';
     const entries = new Set();
     const keyed = new Map();
     const MAX_VISIBLE = 5;
@@ -38,6 +38,13 @@
         }
     }
 
+    // Over the cap: drop the oldest auto-dismissing toast first. `duration: 0`
+    // progress toasts are only evicted when every visible toast is one.
+    function evictOne() {
+        const all = [...entries];
+        (all.find(entry => !entry.sticky()) ?? all[0]).handle.dismiss();
+    }
+
     function ChatRoomSendLocalStyled(message, duration = 3000, color = '#ff69b4', x = null, y = null, fontSize = '24px') {
         const options = typeof duration === 'object' && duration !== null
             ? { duration: 3000, fontSize: '20px', ...duration }
@@ -49,7 +56,7 @@
             return existing.handle;
         }
         mount();
-        while (entries.size >= MAX_VISIBLE) entries.values().next().value.handle.dismiss();
+        while (entries.size >= MAX_VISIBLE) evictOne();
         return createToast(message, options, key);
     }
 
@@ -81,7 +88,7 @@
         el.setAttribute('role', 'status');
         el.setAttribute('aria-live', 'polite');
         el.setAttribute('aria-atomic', 'true');
-        const entry = { handle: null };
+        const entry = { handle: null, sticky: () => Number(options.duration) === 0 };
         let timer = null;
         let frame = null;
         let closed = false;

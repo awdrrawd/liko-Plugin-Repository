@@ -210,14 +210,14 @@
         animateRetainedButtons(beforeRects, collapsedRects, true);
     }
 
-    function register(id, order, el) {
+    function register(id, order, el, options) {
         slots[id] = Number(order) || 0;
         if (el) {
             els.set(id, el);
             el.dataset.lkCrbId = id;
             el.classList.toggle('lk-crb-plain', plainIds.has(id));
         }
-        applyLayout();
+        if (options?.layout !== false) applyLayout();
         return slots[id];
     }
 
@@ -228,10 +228,23 @@
         els.get(id)?.classList.toggle('lk-crb-plain', on);
     }
 
+    // CDN 圖示載入失敗時，退回文字（icon.fallback，否則 alt 前兩個字），避免按鈕空白。
+    function showIconFallback(button, icon, failedUrl) {
+        if (button.dataset.lkCrbIconFailed) return;
+        button.dataset.lkCrbIconFailed = '1';
+        console.warn('[CRB] icon failed to load:', failedUrl);
+        button.querySelectorAll('.lk-crb-icon-layer').forEach(node => node.remove());
+        const label = document.createElement('span');
+        label.className = 'lk-crb-icon-fallback';
+        label.textContent = String(icon.fallback ?? (icon.alt || '?').trim().slice(0, 2));
+        button.appendChild(label);
+    }
+
     function appendRasterIcon(button, icon) {
         const animated = icon.animated === true || icon.animated === 'auto' && /\.(apng|gif|webp)(?:[?#]|$)/i.test(icon.src);
         if (!animated) {
             const image = document.createElement('img');
+            image.addEventListener('error', () => showIconFallback(button, icon, icon.src));
             image.src = icon.src; image.alt = icon.alt || ''; image.className = 'lk-crb-icon-layer ' + (icon.className || '');
             button.appendChild(image); return;
         }
@@ -258,11 +271,14 @@
             image.removeAttribute('src');
         };
         const play = () => {
-            if (!motionAllowed) return;
+            if (!motionAllowed || button.dataset.lkCrbIconFailed) return;
             playing = true; image.classList.remove('lk-crb-icon-hidden'); poster.classList.add('lk-crb-icon-hidden');
             if (!image.getAttribute('src')) image.src = icon.src;
         };
         image.addEventListener('load', () => { if (!playing) stop(); });
+        // stop() 會 removeAttribute('src')，那不會觸發 error；只有真的帶 src 載入失敗才算。
+        image.addEventListener('error', () => { if (image.getAttribute('src')) showIconFallback(button, icon, icon.src); });
+        if (icon.poster) poster.addEventListener('error', () => showIconFallback(button, icon, icon.poster));
         button.addEventListener('pointerenter', play);
         button.addEventListener('pointerleave', stop);
         image.classList.add('lk-crb-icon-hidden');
@@ -327,16 +343,34 @@
         el.removeAttribute('title');
         if (spec.className) el.classList.add(...String(spec.className).split(/\s+/).filter(Boolean));
         if (spec.plain) plainIds.add(id);
-        register(id, spec.order, el);
+        register(id, spec.order, el, { layout: false }); // 版面由呼叫端整批處理一次
         applyState(id, spec.state || {});
     }
+
+    // 單一按鈕（createButton / icon 函式）拋錯不能拖累其他按鈕；同一個 id 的
+    // 同一個錯誤只記一次，成功後清掉紀錄，免得 500ms 的修復輪詢一直洗版。
+    const ensureErrors = new Map();
+    function safeEnsureButton(id) {
+        try {
+            ensureButton(id);
+            ensureErrors.delete(id);
+        } catch (error) {
+            const signature = `${error?.name}: ${error?.message}`; // 不含 stack，免得不同呼叫路徑被當成不同錯誤
+            if (ensureErrors.get(id) !== signature) {
+                ensureErrors.set(id, signature);
+                console.warn(`[CRB] ensureButton failed for "${id}":`, error);
+            }
+        }
+    }
+    function ensureAllButtons() { specs.forEach((_spec, id) => safeEnsureButton(id)); }
 
     function add(input) {
         if (!input || typeof input !== 'object' || !input.id || (!input.icon && typeof input.createButton !== 'function')) throw new TypeError('CRB.add requires { id, order, icon|createButton }');
         const spec = Object.assign({ order: 0, tooltip: input.id, collapse: true, plain: false, state: {} }, input);
         if (input.icon && input.plain === undefined) spec.plain = true;
         specs.set(spec.id, spec);
-        ensureButton(spec.id);
+        safeEnsureButton(spec.id);
+        applyLayout();
         return spec.id;
     }
 
@@ -361,6 +395,7 @@
 #${CONTAINER_ID}>.lk-crb-managed.lk-crb-borderless{border:none!important;outline:none!important}
 #${CONTAINER_ID}>.lk-crb-managed>svg{position:absolute!important;z-index:2!important;inset:19%!important;width:62%!important;height:62%!important;display:block!important;pointer-events:none!important}
 #${CONTAINER_ID}>.lk-crb-managed>.lk-crb-icon-layer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;object-fit:contain!important;pointer-events:none!important} #${CONTAINER_ID}>.lk-crb-managed>.lk-crb-icon-hidden{display:none!important}
+#${CONTAINER_ID}>.lk-crb-managed>.lk-crb-icon-fallback{position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;font:700 14px/1 sans-serif!important;pointer-events:none!important}
 #${CONTAINER_ID}>.lk-crb-animating[hidden]{display:flex!important}
 #${CONTAINER_ID}>.lk-crb-animating{transition:opacity ${ANIM_MS}ms ease,transform ${ANIM_MS}ms ease;opacity:1;transform:translateX(0);pointer-events:auto}
 #${CONTAINER_ID}>.lk-crb-animating.lk-crb-collapsed{opacity:0!important;transform:translateX(18px)!important;pointer-events:none}
@@ -475,25 +510,9 @@
                 applyDefaultSeeds();
                 saveSettings(); applyLayout(); render();
             };
-            let draggedKey = null;
+            // panel 本身只建立一次；panel 層級的監聽器在 render() 外面掛，
+            // 否則每次 render（例如按「還原預設」）都會再疊一份。
             const zones = Array.from(panel.querySelectorAll('.lk-crb-zone'));
-            const commitZones = () => {
-                const persistent = Array.from(panel.querySelector('[data-zone="persistent"]').children).map(el => el.dataset.key);
-                const visible = Array.from(panel.querySelector('[data-zone="visible"]').children).map(el => el.dataset.key);
-                const hidden = Array.from(panel.querySelector('[data-zone="hidden"]').children).map(el => el.dataset.key);
-                settings().persistent = persistent; settings().hidden = hidden; saveDisplayedOrder(persistent.concat(visible, hidden));
-            };
-            panel.addEventListener('click', event => {
-                const item = event.target.closest('.lk-crb-item'); if (!item) return;
-                const nextZone = { persistent: 'visible', visible: 'hidden', hidden: 'persistent' }[item.parentElement.dataset.zone];
-                const destination = panel.querySelector(`[data-zone="${nextZone}"]`);
-                destination.appendChild(item); commitZones();
-            });
-            panel.addEventListener('dragstart', event => {
-                const item = event.target.closest('.lk-crb-item'); if (!item) return;
-                draggedKey = item.dataset.key; item.classList.add('lk-crb-sort-drag');
-                event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', draggedKey);
-            });
             zones.forEach(zone => {
                 zone.addEventListener('dragover', event => {
                     event.preventDefault(); zone.classList.add('lk-crb-zone-over');
@@ -505,8 +524,27 @@
                 zone.addEventListener('dragleave', event => { if (!zone.contains(event.relatedTarget)) zone.classList.remove('lk-crb-zone-over'); });
                 zone.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('lk-crb-zone-over'); commitZones(); });
             });
-            panel.addEventListener('dragend', () => { if (draggedKey) commitZones(); draggedKey = null; panel.querySelectorAll('.lk-crb-sort-drag,.lk-crb-zone-over').forEach(el => el.classList.remove('lk-crb-sort-drag', 'lk-crb-zone-over')); });
         };
+
+        let draggedKey = null;
+        const commitZones = () => {
+            const persistent = Array.from(panel.querySelector('[data-zone="persistent"]').children).map(el => el.dataset.key);
+            const visible = Array.from(panel.querySelector('[data-zone="visible"]').children).map(el => el.dataset.key);
+            const hidden = Array.from(panel.querySelector('[data-zone="hidden"]').children).map(el => el.dataset.key);
+            settings().persistent = persistent; settings().hidden = hidden; saveDisplayedOrder(persistent.concat(visible, hidden));
+        };
+        panel.addEventListener('click', event => {
+            const item = event.target.closest('.lk-crb-item'); if (!item) return;
+            const nextZone = { persistent: 'visible', visible: 'hidden', hidden: 'persistent' }[item.parentElement.dataset.zone];
+            const destination = panel.querySelector(`[data-zone="${nextZone}"]`);
+            destination.appendChild(item); commitZones();
+        });
+        panel.addEventListener('dragstart', event => {
+            const item = event.target.closest('.lk-crb-item'); if (!item) return;
+            draggedKey = item.dataset.key; item.classList.add('lk-crb-sort-drag');
+            event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', draggedKey);
+        });
+        panel.addEventListener('dragend', () => { if (draggedKey) commitZones(); draggedKey = null; panel.querySelectorAll('.lk-crb-sort-drag,.lk-crb-zone-over').forEach(el => el.classList.remove('lk-crb-sort-drag', 'lk-crb-zone-over')); });
         backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.remove(); });
         render(); document.body.appendChild(backdrop);
     }
@@ -559,12 +597,26 @@
         if (button && (!event.relatedTarget || !button.contains(event.relatedTarget))) hideTooltip();
     }, true);
 
-    const observer = new MutationObserver(() => {
-        specs.forEach((_spec, id) => ensureButton(id));
+    // 聊天室內每則訊息都會造成 DOM 變動；只在按鈕列相關的變動才處理，
+    // 並用 requestAnimationFrame 把同一幀內的多筆變動合併成一次。
+    const touchesButtons = (node, container) => node instanceof Element
+        && (node.id === CONTAINER_ID || !!node.closest(`#${CONTAINER_ID}`) || (!!container && node.contains(container)) || !!node.querySelector(`#${CONTAINER_ID}`));
+    let syncFrame = 0;
+    function syncButtons() {
+        syncFrame = 0;
+        ensureAllButtons();
         applyLayout();
+    }
+    const observer = new MutationObserver(records => {
+        if (syncFrame) return;
+        const container = document.getElementById(CONTAINER_ID);
+        const relevant = records.some(record => record.type === 'attributes'
+            ? touchesButtons(record.target, container)
+            : touchesButtons(record.target, container) || Array.from(record.addedNodes).some(node => touchesButtons(node, container)));
+        if (relevant) syncFrame = requestAnimationFrame(syncButtons);
     });
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'hidden'] });
-    setInterval(() => { applyDefaultSeeds(); specs.forEach((_spec, id) => ensureButton(id)); applyLayout(); }, HEAL_INTERVAL_MS);
+    setInterval(() => { applyDefaultSeeds(); ensureAllButtons(); applyLayout(); }, HEAL_INTERVAL_MS);
     injectStyle();
 
     /** 集中列出「第一次出現時預設隱藏」的按鈕 id，bootstrap 跟設定面板的
@@ -598,7 +650,7 @@
     applyDefaultSeeds();
 
     global.Liko.__Sys_ChatRoomButtons__ = {
-        Version: '1.0', slots, plainIds, register, get, reapply, setPlain, add, remove,
+        Version: '1.1', slots, plainIds, register, get, reapply, setPlain, add, remove,
         setState: applyState, setActive: (id, active) => applyState(id, { active: !!active }),
         openSettings: openSettingsPanel, applyLayout,
     };

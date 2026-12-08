@@ -26,7 +26,7 @@
 	// 防重複載入：系統擴充統一掛 window.Liko.__Sys_* ，先搶先贏。
 	if (window.Liko.__Sys_ChatScrollFreeze__) return;
 
-	const MOD_VER = "1.4.1";
+	const MOD_VER = "1.4.2";
 	let disposed = false;
 	const FREEZE_THRESHOLD = 0.05; // 往上捲超過畫面高度的 5% 就凍結
 
@@ -242,6 +242,7 @@
 	 * 文件流，所以這裡是「讓正確的高度立刻生效」，不是覆蓋層那種誤扣。找不到
 	 * 原生函式或 InputChat 時安靜跳過，不影響其餘流程。
 	 */
+	let lastResizeWarnAt = 0;
 	function triggerNativeResize() {
 		try {
 			// Initial binding or screen transitions may run while BC hides the room.
@@ -253,7 +254,13 @@
 			if (chatInput && typeof window.ChatRoomInputResize === "function") {
 				window.ChatRoomInputResize(chatInput);
 			}
-		} catch (e) {}
+		} catch (e) {
+			const now = Date.now();
+			if (now - lastResizeWarnAt > 5000) {
+				lastResizeWarnAt = now;
+				console.warn("🐈‍⬛ [ChatScrollFreeze] triggerNativeResize 失敗:", e);
+			}
+		}
 	}
 
 	/** 讓 badge 貼齊 TextAreaChatLog 目前的可視範圍（底部置中）。badge 掛在
@@ -315,8 +322,8 @@
 				console.log(`🐈‍⬛ [ChatScrollFreeze] ✅ v${MOD_VER} loaded (bcModSdk)`);
 				return true;
 			} catch (e) {
-				console.warn("🐈‍⬛ [ChatScrollFreeze] ⚠️ bcModSdk 註冊失敗，改用直接覆寫:", e.message);
-				try { sdkApi?.unload(); } catch {}
+				console.warn("🐈‍⬛ [ChatScrollFreeze] ⚠️ bcModSdk 註冊失敗，改用直接覆寫:", e);
+				try { sdkApi?.unload(); } catch (unloadError) { console.warn("🐈‍⬛ [ChatScrollFreeze] sdkApi.unload 失敗:", unloadError); }
 				sdkApi = null;
 			}
 		}
@@ -803,7 +810,7 @@
 		boundChatLog = null;
 		closeSearchBar();
 		window.removeEventListener("resize", onWindowResize);
-		window.removeEventListener("beforeunload", teardown);
+		window.removeEventListener("pagehide", onPageHide);
 		document.getElementById("chat-scroll-freeze-style")?.remove();
 		clearInterval(poll);
 		try {
@@ -824,7 +831,11 @@
 		}
 		if (window.Liko.__Sys_ChatScrollFreeze__?.teardown === teardown) delete window.Liko.__Sys_ChatScrollFreeze__;
 	}
-	window.addEventListener("beforeunload", teardown);
+	// 不用 beforeunload：使用者取消離開時它也會觸發，會讓凍結功能永久停用。
+	// pagehide 只在頁面真的被丟棄時 persisted=false；進 bfcache（persisted=true）
+	// 時保持原狀，返回頁面後功能照常運作。
+	function onPageHide(event) { if (!event.persisted) teardown(); }
+	window.addEventListener("pagehide", onPageHide);
 
 	// === 對外 API ==========================================================
 	window.Liko.__Sys_ChatScrollFreeze__ = {
