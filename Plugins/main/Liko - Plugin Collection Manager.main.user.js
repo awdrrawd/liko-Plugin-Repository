@@ -3,7 +3,7 @@
 // @name:zh      Liko的插件管理器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.2.3
+// @version      2.2.4
 // @description  Liko的插件集合管理器 | Liko - Plugin Collection Manager
 // @author       Liko
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -19,7 +19,7 @@
 // AUTO-GENERATED from src/pcm/classic-entry.js by scripts/build-pcm.mjs. Do not edit directly.
 (() => {
   // src/pcm/release.js
-  var PCM_VERSION = "2.2.3";
+  var PCM_VERSION = "2.2.4";
 
   // src/pcm/config.js
   var NETWORK_TIMEOUT_MS = 3e4;
@@ -889,6 +889,7 @@
           try {
             modApi.hookFunction(fn, pri, cb);
           } catch (e) {
+            console.warn(`🐈‍⬛ [PCM] ⚠️ Hook ${fn} 註冊失敗:`, e);
           }
         };
         sh("DrawCharacter", 5, (args, next) => {
@@ -1004,7 +1005,7 @@
           const parsed = JSON.parse(localStorage.getItem("BC_PluginManager_Settings") || "{}");
           return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
         } catch (e) {
-          console.warn("🐈‍⬛ [PCM] ⚠️ 本機設定已損壞，改用預設設定：", e?.message || e);
+          console.warn("🐈‍⬛ [PCM] ⚠️ 本機設定已損壞，改用預設設定：", e);
           return {};
         }
       }
@@ -1057,6 +1058,7 @@
           Player.ExtensionSettings.PCMAccount = JSON.stringify(c);
           ServerPlayerExtensionSettingsSync("PCMAccount");
         } catch (e) {
+          console.warn("🐈‍⬛ [PCM] ⚠️ 帳號設定同步失敗，變更可能不會保存：", e);
         }
       }
       let floatingButtonHidden = { mainHall: false, preference: false, informationSheet: false };
@@ -1080,6 +1082,7 @@
           Player.ExtensionSettings.PCMConfig = JSON.stringify(cfg);
           ServerPlayerExtensionSettingsSync("PCMConfig");
         } catch (e) {
+          console.warn("🐈‍⬛ [PCM] ⚠️ 帳號設定同步失敗，變更可能不會保存：", e);
         }
       }
       const PLUGIN_CACHE_KEY = "pcm_plugin_cache";
@@ -1115,7 +1118,7 @@
           }
           localStorage.setItem(PLUGIN_CACHE_KEY, serialized);
         } catch (e) {
-          console.warn("🐈‍⬛ [PCM] ⚠️ 插件快取寫入失敗：", e?.message || e);
+          console.warn("🐈‍⬛ [PCM] ⚠️ 插件快取寫入失敗：", e);
         }
       }
       function migrateOldPluginCache(store) {
@@ -1223,7 +1226,7 @@
             console.log(`🐈‍⬛ [PCM] ✅ Plugins.json fetched (${url})`);
             return data;
           } catch (e) {
-            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}: ${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}:`, e);
           }
         }
         return null;
@@ -1387,7 +1390,7 @@
           const browser = fusamDistributions(JSON.parse(localStorage.getItem("fusam.settings") || "{}"));
           for (const [id, distribution] of Object.entries(browser)) if (distribution) ids.add(id);
         } catch (e) {
-          console.warn("🐈‍⬛ [PCM] ⚠️ 無法讀取 FUSAM 瀏覽器設定:", e?.message || e);
+          console.warn("🐈‍⬛ [PCM] ⚠️ 無法讀取 FUSAM 瀏覽器設定:", e);
         }
         try {
           const packed = Player?.ExtensionSettings?.FUSAMSettings || Player?.OnlineSettings?.FUSAMSettings;
@@ -1396,7 +1399,7 @@
             for (const [id, distribution] of Object.entries(account)) if (distribution) ids.add(id);
           }
         } catch (e) {
-          console.warn("🐈‍⬛ [PCM] ⚠️ 無法讀取 FUSAM 帳號設定:", e?.message || e);
+          console.warn("🐈‍⬛ [PCM] ⚠️ 無法讀取 FUSAM 帳號設定:", e);
         }
         return ids;
       }
@@ -1417,7 +1420,7 @@
           pluginId: id,
           pluginName: plugin ? getPluginName(plugin) : id,
           phase,
-          message: String(err?.message || err || "Unknown error").slice(0, 500),
+          message: String(err?.message || err || "Unknown error").concat(err?.detail ? ` — ${err.detail}` : "").slice(0, 500),
           time: Date.now()
         };
         try {
@@ -1512,7 +1515,7 @@
       }
       function _handlePluginRuntimeError(id, err) {
         const plugin = subPlugins.find((p) => p.id === id) || customPlugins.find((p) => p.id === id);
-        console.error(`🐈‍⬛ [PCM] ⚠️ 插件執行期錯誤 [${plugin ? getPluginName(plugin) : id}]:`, err?.message || err);
+        console.error(`🐈‍⬛ [PCM] ⚠️ 插件執行期錯誤 [${plugin ? getPluginName(plugin) : id}]:`, err);
         rememberPluginError(id, err, "runtime");
         setPluginRuntime(id, { postLoadError: String(err?.message || err || "Unknown error").slice(0, 500) });
       }
@@ -1558,7 +1561,7 @@
         }
         registerPluginSource(id, `pcm-plugin-${id}.js`);
       }
-      async function tryFetch(urls) {
+      async function tryFetch(urls, attempts = []) {
         for (const url of urls) {
           try {
             const { res, text } = await fetchTextWithTimeout(url, { cache: "no-store" });
@@ -1566,7 +1569,8 @@
             if (!text || text.trimStart().startsWith("<")) throw new Error("Invalid content");
             return text;
           } catch (e) {
-            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}: ${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}:`, e);
+            attempts.push({ url, error: e });
           }
         }
         return null;
@@ -1602,14 +1606,21 @@
         const ty = plugin?.type;
         return ty === "mod" || ty === "scr" ? ty : "eval";
       }
-      async function tryImportModule(urls, id) {
+      function makeLoadFailure(message, attempts) {
+        const errors = attempts.map((a) => a.error);
+        const err = typeof AggregateError === "function" ? new AggregateError(errors, message) : new Error(message);
+        err.detail = attempts.map((a) => `${a.url}: ${String(a.error?.message ?? a.error)}`).join(" | ").slice(0, 400);
+        return err;
+      }
+      async function tryImportModule(urls, id, attempts = []) {
         for (const url of urls) {
           try {
             await downloads.run(() => import(url));
             registerPluginSource(id, url);
             return true;
           } catch (e) {
-            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (direct import): ${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (direct import):`, e);
+            attempts.push({ url, error: e });
             let blobUrl;
             try {
               const { res, text } = await fetchTextWithTimeout(url, { cache: "no-store" });
@@ -1624,7 +1635,8 @@
               registerPluginSource(id, url, sourceTag);
               return true;
             } catch (e2) {
-              console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (blob import): ${e2.message}`);
+              console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (blob import):`, e2);
+              attempts.push({ url: `${url} (blob)`, error: e2 });
             } finally {
               if (blobUrl) URL.revokeObjectURL(blobUrl);
             }
@@ -1653,13 +1665,14 @@
           document.body.appendChild(s);
         }));
       }
-      async function tryLoadScriptTag(urls, id) {
+      async function tryLoadScriptTag(urls, id, attempts = []) {
         for (const url of urls) {
           try {
             await loadViaScriptTag(url, id);
             return true;
           } catch (e) {
-            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}: ${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}:`, e);
+            attempts.push({ url, error: e });
           }
         }
         return false;
@@ -1693,6 +1706,7 @@
             loadedPlugins.add(plugin.id);
             setPluginRuntime(plugin.id, { status: "loaded" });
           } catch (e) {
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name || plugin.id} 內嵌程式執行失敗：`, e);
             failedPlugins.add(plugin.id);
             setPluginRuntime(plugin.id, { status: "failed", error: String(e?.message || e) });
             rememberPluginError(plugin.id, e, "load");
@@ -1711,14 +1725,16 @@
         const mirrorUrl = isAltUrl ? plugin.altMirrorUrl || plugin.mirrorUrl : plugin.mirrorUrl;
         if (loadType === "mod" || loadType === "scr") {
           const urls2 = buildAllFetchUrls(rawUrl, mirrorUrl);
-          const ok = loadType === "mod" ? await tryImportModule(urls2, plugin.id) : await tryLoadScriptTag(urls2, plugin.id);
+          const attempts2 = [];
+          const ok = loadType === "mod" ? await tryImportModule(urls2, plugin.id, attempts2) : await tryLoadScriptTag(urls2, plugin.id, attempts2);
           if (!ok) {
+            const failure2 = makeLoadFailure(`All ${loadType} URLs failed`, attempts2);
             failedPlugins.add(plugin.id);
-            setPluginRuntime(plugin.id, { status: "failed", error: `All ${loadType} URLs failed` });
-            rememberPluginError(plugin.id, `All ${loadType} URLs failed`, "load");
+            setPluginRuntime(plugin.id, { status: "failed", error: `All ${loadType} URLs failed`, errorDetail: failure2.detail });
+            rememberPluginError(plugin.id, failure2, "load");
             showPluginRetryBtn(plugin.id);
             showLoadNotification("❌", t("pluginLoadFailed", { name: getPluginName(plugin) }), t("pluginLoadRetry"));
-            throw new Error(`All ${loadType} URLs failed`);
+            throw failure2;
           }
           loadedPlugins.add(plugin.id);
           failedPlugins.delete(plugin.id);
@@ -1730,7 +1746,8 @@
         const primary = urls[0];
         const useCache = isJsDelivrUrl(primary) || isOwnPagesUrl(primary);
         const oldCache = useCache ? cachedCode : null;
-        const code = await tryFetch(urls);
+        const attempts = [];
+        const code = await tryFetch(urls, attempts);
         if (code) {
           try {
             injectScript(plugin.id, code);
@@ -1741,7 +1758,8 @@
             if (useCache) setCachedPluginCode(cacheKey, plugin.id, code, rawUrl, distribution);
             return;
           } catch (e) {
-            console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 新版執行失敗，改用舊版快取：${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 新版執行失敗，改用舊版快取：`, e);
+            attempts.push({ url: primary, error: e });
           }
         }
         if (oldCache) {
@@ -1754,14 +1772,17 @@
             console.log(`🐈‍⬛ [PCM] ⚡ ${plugin.name} from cache (fallback)`);
             return;
           } catch (e) {
+            console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 舊版快取也執行失敗：`, e);
+            attempts.push({ url: `${primary} (cache)`, error: e });
           }
         }
         failedPlugins.add(plugin.id);
-        setPluginRuntime(plugin.id, { status: "failed", error: "All URLs failed" });
-        rememberPluginError(plugin.id, "All URLs failed", "load");
+        const failure = makeLoadFailure("All URLs failed", attempts);
+        setPluginRuntime(plugin.id, { status: "failed", error: "All URLs failed", errorDetail: failure.detail });
+        rememberPluginError(plugin.id, failure, "load");
         showPluginRetryBtn(plugin.id);
         showLoadNotification("❌", t("pluginLoadFailed", { name: getPluginName(plugin) }), t("pluginLoadRetry"));
-        throw new Error("All URLs failed");
+        throw failure;
       }
       function showPluginRetryBtn(pluginId, targetItem = null) {
         const item = targetItem || document.querySelector(`.bc-plugin-item[data-plugin-id="${CSS.escape(pluginId)}"]`);
@@ -2317,7 +2338,7 @@
                 break;
               } catch (e) {
                 networkError = e;
-                console.warn(`🐈‍⬛ [PCM] ⚠️ FUSAM manifest ${url}: ${e.message}`);
+                console.warn(`🐈‍⬛ [PCM] ⚠️ FUSAM manifest ${url}:`, e);
               }
             }
             if (!data) throw networkError || new Error("FUSAM manifest failed");
@@ -2327,7 +2348,7 @@
             const cached = getCachedFusamManifest();
             if (!cached) throw e;
             fusamPlugins = normalizeFusamPlugins(cached.addons);
-            console.warn(`🐈‍⬛ [PCM] ⚠️ FUSAM manifest network failed; using cache: ${e.message}`);
+            console.warn(`🐈‍⬛ [PCM] ⚠️ FUSAM manifest network failed; using cache:`, e);
           }
           return fusamPlugins;
         })();
@@ -2362,7 +2383,7 @@
           const addons = await loadFusamManifest();
           await runPluginBatch(addons.filter((plugin) => plugin.enabled && plugin.url), "fusam");
         } catch (e) {
-          console.warn(`🐈‍⬛ [PCM] ⚠️ Enabled FUSAM plugins could not be loaded: ${e.message}`);
+          console.warn(`🐈‍⬛ [PCM] ⚠️ Enabled FUSAM plugins could not be loaded:`, e);
         }
       }
       const PCM_LANGS = [
@@ -3480,7 +3501,7 @@
           modApi = bcModSdk.registerMod({ name: "Liko - PCM", fullName: "Liko's Plugin Collection Manager", version: MOD_VER, repository: "https://github.com/awdrrawd/liko-Plugin-Repository" });
           registerPCMBadge();
         } catch (e) {
-          console.error("🐈‍⬛ [PCM] ❌ Init failed:", e.message);
+          console.error("🐈‍⬛ [PCM] ❌ Init failed:", e);
           throw e;
         }
         if (document.readyState === "loading") await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
