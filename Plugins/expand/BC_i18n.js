@@ -19,6 +19,20 @@
     if (typeof window === 'undefined') return;
     window.Liko = window.Liko ?? {};
 
+    // 回報「刻意吞掉」的錯誤：保留原始錯誤物件，相同錯誤每分鐘最多一次。
+    // 必須宣告在下方提早 return 之前，Flags 的非同步 catch 之後仍會用到。
+    const reported = new Map();
+    function report(scope, error) {
+        try {
+            const key = `${scope}|${error?.name}|${error?.message ?? String(error)}`;
+            const now = Date.now();
+            if (now - (reported.get(key) ?? -Infinity) < 60000) return;
+            if (reported.size >= 200) reported.clear();
+            reported.set(key, now);
+            console.warn(`[Liko i18n] ${scope}:`, error);
+        } catch { /* 回報本身失敗時只能放棄 */ }
+    }
+
     // Flags initializes independently, including when an older translation engine won the race.
     installFlags();
     if (window.Liko.__Sys_i18n__ && window.Liko.__Sys_L10N__) return;   // 防重複載入（先到者勝）
@@ -132,7 +146,7 @@
                 };
                 // Decode before replacing the visible emoji, including CSP / image load failures.
                 if (img.complete && img.naturalWidth) img.onload();
-            }).catch(() => {});
+            }).catch(error => report('flag label', error));
         }
         function draw(ctx, country, x, y, width, height) {
             if (!supports(country)) return false;
@@ -146,7 +160,7 @@
                     img.onload = () => { image.img = img; image.pending = false; };
                     img.onerror = failed;
                     if (img.complete && img.naturalWidth) img.onload();
-                }).catch(() => { image.failedAt = Date.now(); image.pending = false; });
+                }).catch(error => { image.failedAt = Date.now(); image.pending = false; report('flag draw', error); });
             }
             if (image.img) { ctx.drawImage(image.img, x, y, width, height); return true; }
             if (!image.pending && Date.now() - image.failedAt > 5000) bitmaps.delete(key);
@@ -184,7 +198,7 @@
                         Object.assign(select.style, { backgroundImage: `url("${img.src}")`, backgroundRepeat: 'no-repeat', backgroundPosition: '6px center', backgroundSize: '1.33em 1em', paddingLeft: '1.9em' });
                     };
                     if (img.complete && img.naturalWidth) img.onload();
-                }).catch(() => {});
+                }).catch(error => report('flag select', error));
             };
             const open = event => {
                 if (select.disabled || ![...select.options].some(o => parts(savedLabels.get(o) || o.label))) return;
@@ -291,7 +305,7 @@
 
     function detectLang() {
         let raw = '';
-        try { raw = (typeof localStorage !== 'undefined' && localStorage.getItem('BondageClubLanguage')) || ''; } catch {}
+        try { raw = (typeof localStorage !== 'undefined' && localStorage.getItem('BondageClubLanguage')) || ''; } catch { /* 儲存空間被封鎖時改用其他語言來源 */ }
         if (!raw && typeof TranslationLanguage !== 'undefined' && TranslationLanguage) raw = String(TranslationLanguage);
         if (!raw && typeof navigator !== 'undefined') raw = navigator.language || '';
         return normalizeLang(raw);
@@ -399,7 +413,7 @@
             }
         })().catch(error => {
             _loads.delete(key);
-            console.warn('[Liko i18n] Failed to load ' + url + ': ' + error.message);
+            console.warn('[Liko i18n] Failed to load ' + url + ':', error);
             return false;
         });
         _loads.set(key, request);
@@ -503,13 +517,13 @@
             const d = dict && dict.find(x => x && x.Tag === L10N_TAG && x.key);
             if (!d) return false;
             let arr = [];
-            try { const p = JSON.parse(d.data ?? '[]'); if (Array.isArray(p)) arr = p; } catch {}
+            try { const p = JSON.parse(d.data ?? '[]'); if (Array.isArray(p)) arr = p; } catch { /* 他人訊息格式錯誤：以空參數處理，不記錄以免被洗版 */ }
             const local = msg_tl(detectLang(), d.ns, d.key, ...arr);
             if (local == null) return false;
             const custom = dict.find(x => x && typeof x.Tag === 'string' && x.Tag.includes(CUSTOM_TAG));
             if (custom) custom.Text = local; else data.Content = local;
             return true;
-        } catch { return false; }
+        } catch (error) { report('localize message', error); return false; }
     }
 
     function msg_send(ns, key, ...args) {
@@ -525,7 +539,7 @@
                     { Tag: L10N_TAG, ns, key: String(key), data: JSON.stringify(args) },
                 ],
             });
-        } catch {}
+        } catch (error) { report(`send ${ns}/${key}`, error); }
     }
 
     function msg_install(modApi) {
@@ -536,7 +550,7 @@
                 return next(a);
             });
             _l10nInstalled = true;
-        } catch (e) { console.warn('🐈‍⬛ [Liko L10N] hook 失敗:', e.message); }
+        } catch (e) { console.warn('🐈‍⬛ [Liko L10N] hook 失敗:', e); }
     }
 
     window.Liko.__Sys_L10N__ = {
