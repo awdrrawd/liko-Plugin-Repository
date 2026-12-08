@@ -3,7 +3,7 @@
 // @name:zh      Liko的自動翻譯(使用Google api)
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.8.2
+// @version      1.8.3
 // @description  Automatically translate BC chat messages using Google API.
 // @author       Liko
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -16,7 +16,7 @@
 
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "1.8.2";
+    const MOD_VER = "1.8.3";
     if (window.Liko.MAT) return;
     window.Liko.MAT = { version: MOD_VER };
 
@@ -2385,7 +2385,7 @@
         panel: null,        // 翻譯工具面板狀態：{ state: 'opening'|'open'|'closing', t0, draft }
 
         load() {
-            ensureI18n().catch(e => console.warn('[MAT] i18n:', e.message));
+            ensureI18n().catch(e => console.warn('[MAT] i18n:', e));
             this._dropPanel();
             uiSendIdx = Math.max(0, langCodes.indexOf(config.sendLang));
             uiRecvIdx = Math.max(0, langCodes.indexOf(config.recvLang));
@@ -3062,7 +3062,7 @@
     // 共用按鈕順序協調器：儘早開始載入（能力偵測 ?.add）。按鈕規格由 setupChatButton 同步登記，
     // 不綁在此處的載入 promise 上——協調器早晚/被誰載入都會把已登記的按鈕建/補回。
     ensureExpandDep('expand/BC_ChatRoomButtons.js', () => window.Liko.__Sys_ChatRoomButtons__?.add)
-        .catch(e => console.warn('🐈‍⬛ [MAT] ⚠️ ChatRoomButtons 載入失敗，按鈕無法加入:', e.message));
+        .catch(e => console.warn('🐈‍⬛ [MAT] ⚠️ ChatRoomButtons 載入失敗，按鈕無法加入:', e));
 
     // 聊天室凍結/捲動協調器：讓「使用者往上看歷史時不要被捲走」由這個共用系統統一決定，
     // MAT 不再自帶捲動手段去跟別人搶（見下方 chatWasAtEnd / scrollChatToEndIfWasAtEnd：凍結中一律不捲）。
@@ -3077,7 +3077,7 @@
     function applyChatScrollFreezeConfig() {
         if (!config.chatScrollFreeze) return;   // 不主動載入；但不動別人已載入的實體
         ensureExpandDep(CSF_REL, () => window.Liko.__Sys_ChatScrollFreeze__)
-            .catch(e => console.warn('🐈‍⬛ [MAT] ⚠️ ChatScrollFreeze 載入失敗:', e.message));
+            .catch(e => console.warn('🐈‍⬛ [MAT] ⚠️ ChatScrollFreeze 載入失敗:', e));
     }
 
     const MAT_BTN_ID = 'lk-mat-trigger-btn';
@@ -3173,7 +3173,7 @@
 
     function toggleMatQuickMenu() {
         const menu = buildMatQuickMenu();
-        ensureI18n().then(refreshMatQuickMenu).catch(e => console.warn('[MAT] i18n:', e.message));
+        ensureI18n().then(refreshMatQuickMenu).catch(e => console.warn('[MAT] i18n:', e));
         if (menu.dataset.open === '1') { hideMatQuickMenu(); return; }
         clearTimeout(menu._lkHideTimer);
         refreshMatQuickMenu();

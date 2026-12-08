@@ -3,7 +3,7 @@
 // @name:zh      Liko的玩具遙控器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.1.1
+// @version      1.1.2
 // @description  玩具遙控 | Toy remote control
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 
 (function () {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "1.1.1";
+    const MOD_VER = "1.1.2";
     if (window.Liko.TRC) return;
     window.Liko.TRC = MOD_VER;
 
@@ -493,7 +493,7 @@
                 try {
                     PropertyShockPublishAction(C, liveItem, false);
                 } catch (shockErr) {
-                    console.warn('[BCRemote] ⚡ PropertyShockPublishAction failed, fallback:', shockErr.message);
+                    console.warn('[BCRemote] ⚡ PropertyShockPublishAction failed, fallback:', shockErr);
                     // Fallback：手動送廣播
                     const shockLevel = prop.ShockLevel ?? 1;
                     ServerSend('ChatRoomChat', {
@@ -1278,21 +1278,21 @@
             setTimeout(preCacheEchoImages, 150);
             return result;
         });
-    } catch {}
+    } catch (e) { console.warn('🐈‍⬛ [TRC] ⚠️ Hook DialogInventoryBuild 註冊失敗:', e); }
     try {
         modApi.hookFunction('DialogMenuButtonBuild', 0, (args, next) => {
             const result = next(args);
             setTimeout(preCacheEchoImages, 150);
             return result;
         });
-    } catch {}
+    } catch (e) { console.warn('🐈‍⬛ [TRC] ⚠️ Hook DialogMenuButtonBuild 註冊失敗:', e); }
     try {
         modApi.hookFunction('CharacterLoadCanvas', 10, (args, next) => {
             const result = next(args);
             if (args[0]) _portraitDataCache.delete(args[0]);
             return result;
         });
-    } catch {}
+    } catch (e) { console.warn('🐈‍⬛ [TRC] ⚠️ Hook CharacterLoadCanvas 註冊失敗:', e); }
     modApi.hookFunction('DrawProcess', 10, (args, next) => {
         next(args);
         if (typeof CurrentScreen !== 'undefined' && CurrentScreen === 'ChatRoom' && (typeof CurrentCharacter === 'undefined' || CurrentCharacter === null)) {

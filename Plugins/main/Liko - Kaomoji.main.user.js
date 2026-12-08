@@ -3,7 +3,7 @@
 // @name:zh      Liko的文字表情
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.2.1
+// @version      1.2.2
 // @description  Bondage Club - 文字表情快捷面板：点击颜文字自动插入聊天输入框，支持收藏/常用/自定义分组/拖动排序
 // @author       Likolisu & TAO
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -53,7 +53,7 @@
     // 共用按鈕順序協調器：儘早開始載入（能力偵測 ?.add）。按鈕規格於下方同步登記，不綁在此處
     // 的載入 promise 上——協調器早晚/被誰載入都會把已登記的按鈕建/補回（見 __CRB_pending__ 佇列）。
     ensureExpandDep('expand/BC_ChatRoomButtons.js', () => window.Liko.__Sys_ChatRoomButtons__?.add)
-        .catch(e => console.warn('🐈‍⬛ [Kaomoji] ⚠️ ChatRoomButtons 載入失敗，按鈕無法加入:', e.message));
+        .catch(e => console.warn('🐈‍⬛ [Kaomoji] ⚠️ ChatRoomButtons 載入失敗，按鈕無法加入:', e));
 
     try {
         window.Liko.Kaomoji = window.Liko.Kaomoji ?? {};
@@ -64,7 +64,7 @@
         // Destroy() 内部会把 window.Liko.Kaomoji 重置为 {}，这里保险起见再确认一次，
         window.Liko.Kaomoji = window.Liko.Kaomoji ?? {};
         if (window.Liko.Kaomoji.version) return;
-        const MOD_VER = "1.2.1";
+        const MOD_VER = "1.2.2";
         window.Liko.Kaomoji.version = MOD_VER;
 
         /* ── 常量 ──────────────────────────────────────────────────────────── */
@@ -374,7 +374,7 @@
                     if (typeof ServerPlayerExtensionSettingsSync === 'function') {
                         ServerPlayerExtensionSettingsSync(ES_KEY);
                     }
-                } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 设定储存失败:', e.message); }
+                } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 设定储存失败:', e); }
             };
             if (immediate) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } doSave(); return; }
             if (_saveTimer) clearTimeout(_saveTimer);
@@ -400,7 +400,7 @@
             return validGroups(g);
         }
         function saveGroups() {
-            try { localStorage.setItem(STORAGE_GROUPS, JSON.stringify(groups)); } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 分组储存失败:', e.message); }
+            try { localStorage.setItem(STORAGE_GROUPS, JSON.stringify(groups)); } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 分组储存失败:', e); }
         }
         // 常用：只存 localStorage，最多 RECENT_MAX 个。旧版存进 DB，这里做一次性搬回。
         function loadRecent() {
@@ -421,7 +421,7 @@
             return [];
         }
         function saveRecent() {
-            try { localStorage.setItem(STORAGE_RECENT, JSON.stringify(recentList.slice(0, RECENT_MAX))); } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 常用储存失败:', e.message); }
+            try { localStorage.setItem(STORAGE_RECENT, JSON.stringify(recentList.slice(0, RECENT_MAX))); } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 常用储存失败:', e); }
         }
         function loadFavs() {
             return new Set(validEmotes(_data.favs));
@@ -478,7 +478,7 @@
                     const o = typeof raw === 'object' ? raw : JSON.parse(raw);
                     if (o && typeof o === 'object' && !Array.isArray(o)) blob = o;
                 }
-            } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 设定读取失败，使用预设:', e.message); }
+            } catch (e) { console.warn('🐈‍⬛ [Kaomoji] ❌ 设定读取失败，使用预设:', e); }
 
             _loaded = true;  // 已确认 ExtensionSettings 可用并读取完毕，此后 saveData 才允许落盘
             if (blob) _data = blob;

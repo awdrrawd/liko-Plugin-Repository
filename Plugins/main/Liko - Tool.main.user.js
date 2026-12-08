@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.8
+// @version      2.3.9
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
     // 防重複載入必須先於生命週期資源、事件與初始化。
     window.Liko = window.Liko ?? {};
     if (window.Liko.LT) return;
-    const MOD_Version = "2.3.8";
+    const MOD_Version = "2.3.9";
     window.Liko.LT = MOD_Version;
 
     // 閱讀順序：生命週期 → 靜態資源／語系 → 設定 → 共用操作 → UI → 功能 → Hook → 啟動。
@@ -845,7 +845,7 @@
                 Timeout: sec
             });
         } catch (e) {
-            console.error("🐈‍⬛ [LT] ❌ 发送本地讯息错误:", e.message);
+            console.error("🐈‍⬛ [LT] ❌ 发送本地讯息错误:", e);
         }
     }
 
@@ -879,7 +879,7 @@
                 Dictionary: [{ Tag: 'MISSING TEXT IN "Interface.csv": CUSTOM_SYSTEM_ACTION', Text: message }]
             });
         } catch (e) {
-            console.error("🐈‍⬛ [LT] ❌ 自訂动作发送错误:", e.message);
+            console.error("🐈‍⬛ [LT] ❌ 自訂动作发送错误:", e);
             ChatRoomSendLocal(t('sendFail'));
         }
     }
@@ -2588,7 +2588,7 @@
             if (!count) return;
             ChatRoomCharacterUpdate(current);
             chatSendCustomAction(getNickname(Player) + " " + t('craftClearDone') + " " + getNickname(target) + "！");
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ clearAllCraft 错误:", e.message); }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ clearAllCraft 错误:", e); }
     }
 
     async function editCraftBatch(target) {
@@ -2616,7 +2616,7 @@
                 ChatRoomCharacterUpdate(current);
                 chatSendCustomAction(getNickname(Player) + " → " + getNickname(current) + "：" + count + " " + t('craftEditDone') + "「" + craft.name + "」");
                 return true;
-            } catch (e) { console.error("🐈‍⬛ [LT] ❌ editCraftBatch 错误:", e.message); return false; }
+            } catch (e) { console.error("🐈‍⬛ [LT] ❌ editCraftBatch 错误:", e); return false; }
         });
     }
 
@@ -2710,7 +2710,7 @@
         try {
             canvasCharacter = CharacterCreate(target.AssetFamily, CharacterType.NPC, "LT_UndoPreview");
         } catch (e) {
-            console.error("🐈‍⬛ [LT] ❌ 建立预览角色失敗:", e.message);
+            console.error("🐈‍⬛ [LT] ❌ 建立预览角色失敗:", e);
         }
 
         let currentIndex = history.length - 1;
@@ -2762,7 +2762,7 @@
                     renderedIndex = currentIndex;
                 }
                 drawToolCharacter(canvasCharacter, ctx, 40, 100, 0.85, false);
-            } catch (e) { console.error("🐈‍⬛ [LT] ❌ 预览渲染失敗:", e.message); }
+            } catch (e) { console.error("🐈‍⬛ [LT] ❌ 预览渲染失敗:", e); }
         }
 
         const renderInterval = setInterval(renderPreview, 200);
@@ -2827,7 +2827,7 @@
                     if (idx !== -1) ChatRoomData.Character[idx].Appearance = ServerAppearanceBundle(live.Appearance);
                 }
             } catch (e) {
-                console.error("🐈‍⬛ [LT] ❌ 回滾套用失敗:", e.message);
+                console.error("🐈‍⬛ [LT] ❌ 回滾套用失敗:", e);
                 ChatRoomSendLocal(t('sendFail'));
                 return;
             }
@@ -2907,7 +2907,7 @@
             });
             ChatRoomCharacterUpdate(target);
             chatSendCustomAction(t('actFreeMsg', { src: getNickname(Player), who: getNickname(target), items: selected.map(group => restraints.find(r => r.group === group)?.text || group).join(isZh() ? "、" : ", ") }));
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ free 错误:", e.message); }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ free 错误:", e); }
         return true;
     }
 
@@ -2943,7 +2943,7 @@
             if (!count) { ChatRoomSendLocal(getNickname(target) + " " + t('lockNone') + "！"); return true; }
             ChatRoomCharacterUpdate(target);
             chatSendCustomAction(t('actLockMsg', { src: getNickname(Player), who: getNickname(target), count: count, lock: lock.Description }));
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ fullLock 错误:", e.message); }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ fullLock 错误:", e); }
         return true;
     }
 
@@ -2977,7 +2977,7 @@
             if (!count) return true;
             ChatRoomCharacterUpdate(live);
             chatSendCustomAction(getNickname(Player) + " " + t('unlockDone') + " " + getNickname(live) + "！");
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ fullUnlock 错误:", e.message); }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ fullUnlock 错误:", e); }
         return true;
     }
 
@@ -3025,13 +3025,13 @@
                     .forEach(skill => SkillChange(Player, skill, 10, 0, true));
                 ChatRoomSendLocal(t('geSkillsDone') + "！");
             }
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ getEverything 错误:", e.message); }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ getEverything 错误:", e); }
         return true;
     }
 
     function wardrobe() {
         try { ChatRoomAppearanceLoadCharacter(Player); ChatRoomSendLocal(t('wardrobeDone')); }
-        catch (e) { console.error("🐈‍⬛ [LT] ❌ wardrobe 错误:", e.message); }
+        catch (e) { console.error("🐈‍⬛ [LT] ❌ wardrobe 错误:", e); }
         return true;
     }
 
@@ -3240,7 +3240,7 @@
             ServerAppearanceLoadFromBundle(Player, Player.AssetFamily, mergedBundle, Player.MemberNumber);
             CharacterRefresh(Player, false); // Push=false：别再触发 ServerPlayerAppearanceSync（会重入并污染基准）
             ChatRoomCharacterUpdate(Player); // 手动广播复原后的外观，覆盖对方的修改
-        } catch (e) { console.error("🐈‍⬛ [LT] ❌ DND 复原错误:", e.message); return; }
+        } catch (e) { console.error("🐈‍⬛ [LT] ❌ DND 复原错误:", e); return; }
         const now = Date.now();
         if (now - _dndLastAnnounce > 3000) { // 节流，避免对方连点洗版
             _dndLastAnnounce = now;
@@ -3430,7 +3430,7 @@
             return;
         }
         try { modApi.hookFunction(functionName, priority, callback); }
-        catch (e) { console.error("🐈‍⬛ [LT] ❌ Hook " + functionName + " 失敗:", e.message); }
+        catch (e) { console.error("🐈‍⬛ [LT] ❌ Hook " + functionName + " 失敗:", e); }
     }
 
     // ──────────────────────────────────────────
@@ -3632,7 +3632,7 @@
         if (commands[subCommand]) {
             try { commands[subCommand](commandText); }
             catch (e) {
-                console.error("🐈‍⬛ [LT] ❌ 命令 " + subCommand + " 执行错误:", e.message);
+                console.error("🐈‍⬛ [LT] ❌ 命令 " + subCommand + " 执行错误:", e);
                 ChatRoomSendLocal(t('cmdFail') + "：/lt " + subCommand);
             }
         } else {
@@ -3662,7 +3662,7 @@
                 repository: 'https://github.com/awdrrawd/liko-Plugin-Repository'
             });
         } catch (e) {
-            console.error("🐈‍⬛ [LT] ❌ 初始化 modApi 失敗:", e.message);
+            console.error("🐈‍⬛ [LT] ❌ 初始化 modApi 失敗:", e);
         }
     }
 
@@ -3701,7 +3701,7 @@
         if (disposed) return;
         if (!modApi) throw new Error("SDK unavailable");
         try { await loadToastSystem(); }
-        catch (e) { console.warn("🐈‍⬛ [LT] ❌ Toast system 载入失敗，備用模式運行:", e.message); }
+        catch (e) { console.warn("🐈‍⬛ [LT] ❌ Toast system 载入失敗，備用模式運行:", e); }
 
         if (!(await waitForLogin()) || disposed) return;
 
@@ -3727,11 +3727,11 @@
         };
         if (typeof CommandCombine === "function") {
             try { registerCommand(); }
-            catch (e) { console.error("🐈‍⬛ [LT] ❌ 注册命令错误:", e.message); }
+            catch (e) { console.error("🐈‍⬛ [LT] ❌ 注册命令错误:", e); }
         } else {
             waitFor(() => typeof CommandCombine === "function").then(() => {
                 try { registerCommand(); }
-                catch (e) { console.error("🐈‍⬛ [LT] ❌ 延遲注册命令错误:", e.message); }
+                catch (e) { console.error("🐈‍⬛ [LT] ❌ 延遲注册命令错误:", e); }
             });
         }
 
