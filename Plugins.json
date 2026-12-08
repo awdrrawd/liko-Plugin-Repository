@@ -134,7 +134,7 @@
       "en_additionalInfo": "Includes complete chat logs, timestamps and character info, compatible with sites like Neocities for sharing",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CHE.main.user.js",
       "priority": 4,
-      "version": "2.7.4"
+      "version": "2.7.5"
     },
     {
       "id": "Liko-Image_Uploader",
@@ -147,7 +147,7 @@
       "en_additionalInfo": "If the image fails to upload, you can use /IMG or /IMG HELP to view the instructions.",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Image%20Uploader.main.user.js",
       "priority": 4,
-      "version": "1.6.3"
+      "version": "1.6.4"
     },
     {
       "id": "Liko-MAT",
@@ -160,7 +160,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20MAT.main.user.js",
       "priority": 4,
-      "version": "1.8.2"
+      "version": "1.8.3"
     },
     {
       "id": "Liko-Tool",
@@ -173,7 +173,7 @@
       "en_additionalInfo": "For detailed usage instructions, please enter /LT or /LT help.",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Tool.main.user.js",
       "priority": 5,
-      "version": "2.3.8"
+      "version": "2.3.9"
     },
     {
       "id": "Liko-ACV",
@@ -186,7 +186,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20ACV.main.user.js",
       "priority": 4,
-      "version": "1.5.4"
+      "version": "1.5.5"
     },
     {
       "id": "Liko-Kaomoji",
@@ -199,7 +199,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Kaomoji.main.user.js",
       "priority": 4,
-      "version": "1.2.1"
+      "version": "1.2.2"
     },
     {
       "id": "Liko-BMM",
@@ -212,7 +212,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20BMM.main.user.js",
       "priority": 8,
-      "version": "2.0.3"
+      "version": "2.0.4"
     },
     {
       "id": "Liko-CRA",
@@ -264,7 +264,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CMC.main.user.js",
       "priority": 7,
-      "version": "1.4.2"
+      "version": "1.4.3"
     },
     {
       "id": "Liko-MPL",
@@ -316,7 +316,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Region%20switch.main.user.js",
       "priority": 7,
-      "version": "1.3.1"
+      "version": "1.3.2"
     },
     {
       "id": "Liko-TRC",
@@ -329,7 +329,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20TRC.main.user.js",
       "priority": 6,
-      "version": "1.1.1"
+      "version": "1.1.2"
     },
     {
       "id": "Liko-CFT",
@@ -342,7 +342,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CFT.main.user.js",
       "priority": 7,
-      "version": "1.1.4"
+      "version": "1.1.5"
     },
     {
       "id": "Liko-BDG",
@@ -368,7 +368,7 @@
       "en_additionalInfo": "",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CPB.main.user.js",
       "priority": 9,
-      "version": "1.2.5"
+      "version": "1.2.6"
     },
     {
       "id": "Liko-Chat_TtoB",
@@ -422,7 +422,7 @@
       "en_additionalInfo": "Please consider your own needs to avoid diminishing the enjoyment of the game.",
       "url": "https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Release%20Maid.main.user.js",
       "priority": 10,
-      "version": "1.2-1"
+      "version": "1.2-2"
     },
     {
       "id": "Liko-CUS",
