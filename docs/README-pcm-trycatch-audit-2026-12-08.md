@@ -43,21 +43,34 @@
 - `network.js` 的 `throw timeoutError` / `throw error`：保留原錯誤。
 - `setPointerCapture` 的空 catch：已失效的 pointer 會拋錯，屬預期。
 
+## 第二輪已處理（PCM 2.2.5）
+
+新增 `pcmWarnOnce(key, message, err)`：同一 key 加同一錯誤訊息，30 秒內只輸出一次（console 與 `pcmLog` 各一筆），並在下次輸出時帶出被抑制的次數；狀態表上限 100 筆。`pcmLogs` 提前宣告，避免初始化早期的讀取函式觸發 TDZ。
+
+| 編號 | 處理 |
+| --- | --- |
+| P1 | `parsePCMMessage` 先在 `try` 外排除非 PCM 訊息，`catch` 只負責真正的解析／回覆錯誤；`sendPCMInitialization`、`bindPCMSocketListener`、`ChatRoomSyncMemberJoin` 握手、解除監聽、`cleanupLegacyOnlineSettings` 改為節流記錄。 |
+| P2 | `DrawCharacter` 徽章繪製、懸停偵測、`CommonSetScreen`／`GameRun` 的畫面狀態檢查、`getCurrentViewingCharacter` 改為節流記錄；行為與回傳值不變。 |
+| P3 | 全域 `error`／`unhandledrejection` 處理器歸因失敗改記錄。 |
+| P4 | `loadUiSettings`、`loadAccountSettings`、`loadAccountConfig`、插件快取、Plugins.json 快取、`loadCustomPlugins`、FUSAM 設定與清單快取、上次插件錯誤紀錄：資料損毀改用預設值時留下記錄。Plugins.json 內容不是有效 JSON 時也補上警告（原本直接 `continue`）。 |
+| P5 | 本地聊天提示、載入完成通知、`/pcm` 指令註冊失敗改為節流記錄。 |
+
+- `PCM_VERSION` 2.2.4 → 2.2.5。
+- 新增 `scripts/test-pcm-warn-once.cjs`：驗證去重、不同錯誤不互相吞掉、抑制次數、非 Error 拋出值、狀態表上限、`pcmLogs` 宣告順序，以及上列位置不再是空 catch。
+- 記錄只代表「看得到」：損毀的設定仍會以預設值取代，之後的儲存可能覆寫原內容；未加備份或還原。
+
 ## 待辦
 
 位置為靜態掃描的候選，修改前需人工確認。
 
 | 編號 | 優先 | 風險 | 項目 |
 | --- | --- | --- | --- |
-| P1 | 中 | 中 | **PCM 間隱藏訊息與握手的空 catch**：`parsePCMMessage`（整段 try 空 catch）、`sendPCMInitialization`、`ChatRoomSyncMemberJoin` 處理等。每則聊天訊息都會經過，需用節流記錄（可用 `pcmLog` 加同簽名去重），不能直接 `console.warn`。 |
-| P2 | 中 | 中 | **每幀路徑的空 catch**：`DrawCharacter` 徽章繪製、畫面狀態檢查（`CurrentScreen` / `getCurrentViewingCharacter` 相關），同樣需要節流。 |
-| P3 | 低 | 低 | 全域 `error` / `unhandledrejection` 處理器內的空 catch：歸因失敗時無聲。可改寫入 `pcmLog`。 |
-| P4 | 低 | 低 | 無記錄的 `return {}` / `null`（約 10 處）：JSON 損毀時使用者設定被預設值取代卻沒有提示（`loadAccountSettings`、`loadCustomPlugins`、FUSAM 快取等）。至少記錄一次。 |
-| P5 | 低 | 低 | `ChatRoomMessage` 本地提示（`send` / 載入通知）失敗時無聲：改為記錄一次即可。 |
-| P6 | 低 | 中 | `experimental/` 目錄與瀏覽器測試未納入本次；`npm run test:browser` 在此環境無法執行（缺少 Chromium）。 |
+| P6 | 低 | 中 | `experimental/` 目錄與瀏覽器測試未納入；`npm run test:browser` 在此環境無法執行（缺少 Chromium）。 |
+| P7 | 低 | 低 | 設定與快取寫入（`saveUiSettings`、`saveCustomPlugins`、`saveFusamPluginSettings`、`setCachedJSON`）的空 catch 仍保留：額度滿或隱私模式下寫入失敗，使用者的變更不會保存也沒有提示。 |
 
 ## 驗證
 
-- `node --check` 通過、`npm run build`、`npm test`（67 項，含新增 1 項）、`npm run check:build`、`npm run validate` 皆通過。
-- 現有測試不執行完整的 `loadSubPlugin`；新測試只涵蓋抽出的函式。實際載入失敗的畫面（重試按鈕、通知）未改動，但**未在遊戲內驗證**。
+- 第一輪：`node --check` 通過、`npm run build`、`npm test`（67 項，含新增 1 項）、`npm run check:build`、`npm run validate` 皆通過。
+- 第二輪（2.2.5）：同樣的檢查皆通過，`npm test` 為 68 項（再新增 1 項）。
+- 現有測試不執行完整的 `loadSubPlugin`；新測試只涵蓋抽出的函式與原始碼結構。實際載入失敗的畫面（重試按鈕、通知）未改動，但**未在遊戲內驗證**。
 - 瀏覽器測試未執行。

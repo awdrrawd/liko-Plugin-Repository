@@ -39,6 +39,30 @@ export function startPCM() {
     };
     installFusamCompat();
 
+    // === 錯誤記錄（節流／去重）===================================
+    // pcmLogs 提前宣告：loadUiSettings() 等讀取函式在初始化早期就會呼叫 pcmWarnOnce()，避免 TDZ。
+    const pcmLogs = [];
+    const PCM_LOG_LIMIT = 300;
+    const PCM_WARN_INTERVAL_MS = 30000, PCM_WARN_KEY_LIMIT = 100;
+    const _pcmWarnState = new Map();
+    /**
+     * 給「每則聊天訊息／每幀」這類熱路徑，以及原本被空 catch 吞掉的錯誤使用。
+     * 同一 key 加上同一錯誤訊息，在間隔內只輸出一次（console 與 pcmLog 各一筆），期間被抑制的次數會在下次輸出時一併帶出。
+     * 本身不得拋錯：它只會被放在 catch 內。
+     */
+    function pcmWarnOnce(key, message, err) {
+        const sig = `${key}|${err?.name || ''}:${err?.message ?? err ?? ''}`;
+        const now = Date.now();
+        const state = _pcmWarnState.get(sig);
+        if (state && now - state.last < PCM_WARN_INTERVAL_MS) { state.suppressed++; return false; }
+        const suppressed = state?.suppressed || 0;
+        if (!state && _pcmWarnState.size >= PCM_WARN_KEY_LIMIT) _pcmWarnState.delete(_pcmWarnState.keys().next().value);
+        _pcmWarnState.set(sig, { last: now, suppressed: 0 });
+        console.warn(`🐈‍⬛ [PCM] ⚠️ ${message}`, ...(suppressed ? [`(已抑制 ${suppressed} 次相同錯誤)`] : []), err);
+        pcmLog('WARN', message, { key, error: String(err?.message ?? err ?? 'Unknown error').slice(0, 200), ...(suppressed ? { suppressed } : {}) });
+        return true;
+    }
+
     // 簡易 HTML escape：插件名稱/描述/連結進 innerHTML 前一律過濾，防注入。
     function escapeHtml(str) {
         return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,7 +74,7 @@ export function startPCM() {
     const DEFAULT_UI_SETTINGS = { language: 'AUTO', showLoadNotifications: true, showFusamTab: false, showCustomTab: false };
     function loadUiSettings() {
         try { return { ...DEFAULT_UI_SETTINGS, ...(JSON.parse(localStorage.getItem(PCM_UI_SETTINGS_KEY) || '{}') || {}) }; }
-        catch(e) { return { ...DEFAULT_UI_SETTINGS }; }
+        catch(e) { pcmWarnOnce('ui-settings-read', '介面設定已損壞，改用預設值：', e); return { ...DEFAULT_UI_SETTINGS }; }
     }
     let pcmUiSettings = loadUiSettings();
     function saveUiSettings() { try { localStorage.setItem(PCM_UI_SETTINGS_KEY, JSON.stringify(pcmUiSettings)); } catch(e) {} }
@@ -77,7 +101,7 @@ export function startPCM() {
                 floatingButtonHidden = readFloatingButtonHidden(cfg);
                 if (!cfg.floatingButtonHidden) { cfg.floatingButtonHidden = { ...floatingButtonHidden }; saveAccountConfig(cfg); }
                 applyFloatingBtnVisibility();
-            } catch(e) {}
+            } catch(e) { pcmWarnOnce('legacy-setup', 'PCM 帳號設定初始化失敗：', e); }
         };
         if (typeof Player !== 'undefined' && Player?.AccountName) doSetup();
         else {
@@ -93,12 +117,13 @@ export function startPCM() {
             const msg = { Type: "Hidden", Content: PCM_HIDDEN_MSG, Sender: Player.MemberNumber, Dictionary: [{ pcm: { version: MOD_VER, replyRequested: requestReply } }] };
             if (target) msg.Target = target; // 定向可減少全房廣播量
             ServerSend("ChatRoomChat", msg);
-        } catch(e) {}
+        } catch(e) { pcmWarnOnce('pcm-handshake-send', 'PCM 握手訊息送出失敗：', e); }
     }
 
     function parsePCMMessage(data, deferred = false) {
+        // 每則聊天訊息都會經過：先在 try 外排除非 PCM 訊息，catch 只負責真正的解析／回覆錯誤，且必須節流。
+        if (data?.Type !== "Hidden" || data.Content !== PCM_HIDDEN_MSG) return;
         try {
-            if (data.Type !== "Hidden" || data.Content !== PCM_HIDDEN_MSG) return;
             // 搜尋整個 Dictionary，而非寫死 [0]（其它 mod 可能在前面插入條目）
             const pcmData = Array.isArray(data.Dictionary) ? data.Dictionary.find(d => d?.pcm)?.pcm : data.Dictionary?.pcm;
             if (!pcmData) return;
@@ -108,7 +133,7 @@ export function startPCM() {
             if (sender.ID === 0) return;
             sender.PCM = { version: pcmData.version };
             if (pcmData.replyRequested) sendPCMInitialization(false, data.Sender);
-        } catch(e) {}
+        } catch(e) { pcmWarnOnce('pcm-message-parse', 'PCM 隱藏訊息處理失敗：', e); }
     }
 
     // 把 ChatRoomMessage 監聽重綁到目前的 ServerSocket（off 再 on，避免重複綁）
@@ -117,7 +142,7 @@ export function startPCM() {
             if (typeof ServerSocket === 'undefined' || !ServerSocket) return;
             ServerSocket.off("ChatRoomMessage", parsePCMMessage);
             ServerSocket.on("ChatRoomMessage", parsePCMMessage);
-        } catch(e) {}
+        } catch(e) { pcmWarnOnce('pcm-socket-bind', 'PCM 監聽器綁定失敗，將收不到其他玩家的 PCM 訊息：', e); }
     }
 
     function initializePCMBadgeImage() {
@@ -155,7 +180,7 @@ export function startPCM() {
                     for (const [mn, pos] of characterDrawPositions) {
                         if (MouseHovering(pos.x, pos.y, 400 * pos.zoom, 100 * pos.zoom)) hoveredCharacters.add(mn);
                     }
-                } catch(e) {}
+                } catch(e) { pcmWarnOnce('hover-tracking', 'PCM 徽章懸停偵測失敗：', e); }
             });
         };
         _lifecycle.mousemoveHandler = onMouseMove;
@@ -174,7 +199,7 @@ export function startPCM() {
             }
             if (pcmImageLoaded && pcmBadgeImage.complete) { MainCanvas.drawImage(pcmBadgeImage, bx - bs / 2, by - bs / 2, bs, bs); }
             else { MainCanvas.save(); MainCanvas.fillStyle = "#FFFFFF"; MainCanvas.font = `bold ${Math.max(10, bs / 3)}px Arial`; MainCanvas.textAlign = "center"; MainCanvas.textBaseline = "middle"; MainCanvas.fillText("PCM", bx, by); MainCanvas.restore(); }
-        } catch(e) {}
+        } catch(e) { pcmWarnOnce('badge-draw', 'PCM 徽章繪製失敗：', e); }
     }
 
     function syncDrawPositionsWithRoom() {
@@ -196,14 +221,14 @@ export function startPCM() {
         // 別人晚於自己進房時 BC 觸發的是 ChatRoomSyncMemberJoin，對新人定向握手並要求回覆
         sh('ChatRoomSyncMemberJoin', 5, (args, next) => {
             const r = next(args);
-            try { const d = args[0]; if (d && d.SourceMemberNumber != null && d.SourceMemberNumber !== Player.MemberNumber) sendPCMInitialization(true, d.SourceMemberNumber); } catch(e) {}
+            try { const d = args[0]; if (d && d.SourceMemberNumber != null && d.SourceMemberNumber !== Player.MemberNumber) sendPCMInitialization(true, d.SourceMemberNumber); } catch(e) { pcmWarnOnce('pcm-member-join', 'ChatRoomSyncMemberJoin 握手處理失敗：', e); }
             return r;
         });
         // 重連 / 重複登入會重跑 ServerInit 並換掉 ServerSocket，必須重綁監聽否則收不到訊息
         sh('ServerInit', 1, (args, next) => { const r = next(args); bindPCMSocketListener(); return r; });
         sh('CommonSetScreen', 1, (args, next) => {
             const r = next(args);
-            try { lastScreenCheck = null; lastScreenCheckTime = 0; cachedViewingCharacter = null; lastCharacterCheck = 0; currentUIState = null; checkLanguageChange(); createManagerUI(); if (!localLoadStarted) loadLocalPluginsPhase(); if (!accountLoadStarted) loadAccountPluginsPhase(); } catch(e) {}
+            try { lastScreenCheck = null; lastScreenCheckTime = 0; cachedViewingCharacter = null; lastCharacterCheck = 0; currentUIState = null; checkLanguageChange(); createManagerUI(); if (!localLoadStarted) loadLocalPluginsPhase(); if (!accountLoadStarted) loadAccountPluginsPhase(); } catch(e) { pcmWarnOnce('set-screen-refresh', '切換畫面後更新 PCM 介面／載入階段失敗：', e); }
             return r;
         });
         let _lastBcxState = false;
@@ -212,7 +237,7 @@ export function startPCM() {
             try {
                 const cur = (window.bcx?.inBcxSubscreen?.() ?? false) || (window.LITTLISH_CLUB?.inModSubscreen?.() ?? false);
                 if (currentUIState !== shouldShowUI() || cur !== _lastBcxState) { _lastBcxState = cur; lastScreenCheck = null; lastScreenCheckTime = 0; currentUIState = null; createManagerUI(); }
-            } catch(e) {}
+            } catch(e) { pcmWarnOnce('game-run-ui-check', 'PCM 畫面狀態檢查失敗：', e); }
             return r;
         });
     }
@@ -230,7 +255,7 @@ export function startPCM() {
             sendPCMInitialization(true);
             if (typeof modApi.onUnload === 'function') modApi.onUnload(() => {
                 _lifecycle.dispose();
-                try { ServerSocket.off("ChatRoomMessage", parsePCMMessage); } catch(e) {}
+                try { ServerSocket.off("ChatRoomMessage", parsePCMMessage); } catch(e) { pcmWarnOnce('pcm-socket-unbind', '解除 PCM 監聽器失敗：', e); }
                 if (_lifecycle.mousemoveHandler) { document.removeEventListener("mousemove", _lifecycle.mousemoveHandler); _lifecycle.mousemoveHandler = null; }
                 hoveredCharacters.clear(); characterDrawPositions.clear();
             });
@@ -264,7 +289,7 @@ export function startPCM() {
     let accountSettingsLoadPromise = null;
 
     function loadAccountSettings() {
-        try { const raw = Player?.ExtensionSettings?.PCMAccount; if (!raw) return {}; return typeof raw === 'object' ? raw : JSON.parse(raw) || {}; } catch(e) { return {}; }
+        try { const raw = Player?.ExtensionSettings?.PCMAccount; if (!raw) return {}; return typeof raw === 'object' ? raw : JSON.parse(raw) || {}; } catch(e) { pcmWarnOnce('account-settings-read', '帳號插件設定已損壞，改用預設值：', e); return {}; }
     }
     function refreshAccountSettingsFromPlayer() {
         if (typeof Player === 'undefined' || !Player?.AccountName) return false;
@@ -308,7 +333,7 @@ export function startPCM() {
         const flags = cfg.floatingButtonHidden || {};
         return { mainHall: flags.mainHall === true, preference: flags.preference ?? oldHidden, informationSheet: flags.informationSheet ?? oldHidden };
     }
-    function loadAccountConfig() { try { const raw = Player?.ExtensionSettings?.PCMConfig; if (!raw) return {}; return typeof raw === 'object' ? raw : JSON.parse(raw) || {}; } catch(e) { return {}; } }
+    function loadAccountConfig() { try { const raw = Player?.ExtensionSettings?.PCMConfig; if (!raw) return {}; return typeof raw === 'object' ? raw : JSON.parse(raw) || {}; } catch(e) { pcmWarnOnce('account-config-read', '帳號設定（PCMConfig）已損壞，改用預設值：', e); return {}; } }
     function saveAccountConfig(cfg) { try { if (!Player?.ExtensionSettings) return; Player.ExtensionSettings.PCMConfig = JSON.stringify(cfg); ServerPlayerExtensionSettingsSync("PCMConfig"); } catch(e) { console.warn('🐈‍⬛ [PCM] ⚠️ 帳號設定同步失敗，變更可能不會保存：', e); } }
 
     // ============================================================
@@ -333,7 +358,7 @@ export function startPCM() {
     function loadPluginCacheStore() {
         if (_pluginCacheStore) return _pluginCacheStore;
         try { _pluginCacheStore = JSON.parse(localStorage.getItem(PLUGIN_CACHE_KEY) || '{}') || {}; }
-        catch(e) { _pluginCacheStore = {}; }
+        catch(e) { pcmWarnOnce('plugin-cache-read', '插件快取已損壞，已視為空快取：', e); _pluginCacheStore = {}; }
         migrateOldPluginCache(_pluginCacheStore);
         return _pluginCacheStore;
     }
@@ -397,7 +422,7 @@ export function startPCM() {
     const JSON_CACHE_TTL = 24 * 60 * 60 * 1000;
 
     function getCachedJSON() {
-        try { const c = JSON.parse(localStorage.getItem(JSON_CACHE_KEY) || 'null'); if (!c || Date.now() - c.time > JSON_CACHE_TTL) { if (c) localStorage.removeItem(JSON_CACHE_KEY); return null; } return c.data; } catch(e) { return null; }
+        try { const c = JSON.parse(localStorage.getItem(JSON_CACHE_KEY) || 'null'); if (!c || Date.now() - c.time > JSON_CACHE_TTL) { if (c) localStorage.removeItem(JSON_CACHE_KEY); return null; } return c.data; } catch(e) { pcmWarnOnce('json-cache-read', 'Plugins.json 快取已損壞，改由網路取得：', e); return null; }
     }
     function setCachedJSON(data) { try { localStorage.setItem(JSON_CACHE_KEY, JSON.stringify({ time: Date.now(), data })); } catch(e) {} }
 
@@ -441,7 +466,7 @@ export function startPCM() {
             try {
                 const { res, text } = await fetchTextWithTimeout(url, { cache: 'no-store' });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                let data; try { data = JSON.parse(text); } catch(e) { continue; }
+                let data; try { data = JSON.parse(text); } catch(e) { console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} 內容不是有效的 JSON：`, e); continue; }
                 data = normalizePluginData(data);
                 if (!data) continue;
                 setCachedJSON(data);
@@ -515,7 +540,7 @@ export function startPCM() {
     const CUSTOM_PLUGINS_KEY = 'pcm_custom_plugins';
     let customPlugins = [];
 
-    function loadCustomPlugins() { try { return JSON.parse(localStorage.getItem(CUSTOM_PLUGINS_KEY) || '[]'); } catch(e) { return []; } }
+    function loadCustomPlugins() { try { return JSON.parse(localStorage.getItem(CUSTOM_PLUGINS_KEY) || '[]'); } catch(e) { pcmWarnOnce('custom-plugins-read', '自訂插件清單已損壞，改用空清單：', e); return []; } }
     function saveCustomPlugins() { try { localStorage.setItem(CUSTOM_PLUGINS_KEY, JSON.stringify(customPlugins)); } catch(e) {} }
 
     // === 版本比對 ================================================
@@ -559,13 +584,11 @@ export function startPCM() {
     let loadedPlugins = new Set(), failedPlugins = new Set();
     const pluginLoadPromises = new Map();
     const pluginRuntime = new Map();
-    const pcmLogs = [];
-    const PCM_LOG_LIMIT = 300;
     let isLoadingPlugins = false, localLoadStarted = false, accountLoadStarted = false, customLoadStarted = false;
     let localPhasePromise = null;
     const LAST_PLUGIN_ERROR_KEY = 'pcm_last_plugin_error';
     let previousPluginError = null;
-    try { previousPluginError = JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) {}
+    try { previousPluginError = JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) { pcmWarnOnce('last-error-read', '無法讀取上次插件錯誤紀錄：', e); }
     // 上次錯誤只消費一次；本次若再出錯，rememberPluginError() 會重新寫入供下次刷新提醒。
     try { localStorage.removeItem(LAST_PLUGIN_ERROR_KEY); } catch(e) {}
 
@@ -678,7 +701,7 @@ export function startPCM() {
             })),
             getRuntimeState: id => ({ ...(pluginRuntime.get(String(id)) || { status: 'idle' }) }),
             getLastPluginError: () => {
-                try { return JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) { return null; }
+                try { return JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) { pcmWarnOnce('last-error-read', '無法讀取上次插件錯誤紀錄：', e); return null; }
             },
             getLogs: () => pcmLogs.map(entry => ({ ...entry, ...(entry.data ? { data: { ...entry.data } } : {}) })),
             exportDiagnostic: () => JSON.stringify({
@@ -686,7 +709,7 @@ export function startPCM() {
                 generatedAt: new Date().toISOString(),
                 language: getLang(),
                 plugins: [...pluginRuntime].map(([id, state]) => ({ id, ...state })),
-                lastPluginError: (() => { try { return JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) { return null; } })(),
+                lastPluginError: (() => { try { return JSON.parse(localStorage.getItem(LAST_PLUGIN_ERROR_KEY) || 'null'); } catch(e) { pcmWarnOnce('last-error-read', '無法讀取上次插件錯誤紀錄：', e); return null; } })(),
                 logs: pcmLogs,
                 fusamCompat: window.Liko?.__PCMFusamCompat__?.isOwned?.() ? {
                     installed: true,
@@ -717,10 +740,10 @@ export function startPCM() {
         setPluginRuntime(id, { postLoadError: String(err?.message || err || 'Unknown error').slice(0, 500) });
     }
     const _onPluginWindowError = (ev) => {
-        try { const id = _findPluginIdBySource(ev.filename || ev.error?.stack || ''); if (id) _handlePluginRuntimeError(id, ev.error || ev.message); } catch(e) {}
+        try { const id = _findPluginIdBySource(ev.filename || ev.error?.stack || ''); if (id) _handlePluginRuntimeError(id, ev.error || ev.message); } catch(e) { pcmWarnOnce('error-attribution', '插件錯誤歸因失敗：', e); }
     };
     const _onPluginUnhandledRejection = (ev) => {
-        try { const id = _findPluginIdBySource(ev.reason?.stack || String(ev.reason || '')); if (id) _handlePluginRuntimeError(id, ev.reason); } catch(e) {}
+        try { const id = _findPluginIdBySource(ev.reason?.stack || String(ev.reason || '')); if (id) _handlePluginRuntimeError(id, ev.reason); } catch(e) { pcmWarnOnce('rejection-attribution', '插件未處理 Promise 拒絕的歸因失敗：', e); }
     };
     window.addEventListener('error', _onPluginWindowError);
     window.addEventListener('unhandledrejection', _onPluginUnhandledRejection);
@@ -1121,7 +1144,7 @@ export function startPCM() {
             }
             if (!c) c = Player;
             cachedViewingCharacter = c; lastCharacterCheck = now; return c;
-        } catch(e) { return Player; }
+        } catch(e) { pcmWarnOnce('viewing-character', '無法判斷目前檢視的角色，改用自己：', e); return Player; }
     }
 
     function shouldShowUI() {
@@ -1494,7 +1517,7 @@ export function startPCM() {
     const FUSAM_SETTINGS_KEY = 'pcm_fusam_plugin_settings';
     let fusamPluginSettings = (() => {
         try { return JSON.parse(localStorage.getItem(FUSAM_SETTINGS_KEY) || '{}') || {}; }
-        catch(e) { return {}; }
+        catch(e) { pcmWarnOnce('fusam-settings-read', 'FUSAM 插件設定已損壞，改用預設值：', e); return {}; }
     })();
     let fusamPlugins = [], fusamManifestPromise = null;
     function saveFusamPluginSettings() {
@@ -1538,7 +1561,7 @@ export function startPCM() {
     }
     function getCachedFusamManifest() {
         try { const data = JSON.parse(localStorage.getItem(FUSAM_CACHE_KEY) || 'null'); return Array.isArray(data?.addons) ? data : null; }
-        catch(e) { return null; }
+        catch(e) { pcmWarnOnce('fusam-cache-read', 'FUSAM 清單快取已損壞，改由網路取得：', e); return null; }
     }
     async function loadFusamManifest(force = false) {
         if (fusamPlugins.length && !force) return fusamPlugins;
@@ -2481,7 +2504,7 @@ export function startPCM() {
     function handle_PCM_Command(text) {
         const sub = String(text || "").trim().split(/\s+/)[0]?.toLowerCase() || "help";
         const zhMode = isCJK();
-        const send = (msg) => { try { ChatRoomMessage({ Type: "LocalMessage", Sender: Player.MemberNumber, Content: `<font color="#885CB0">[PCM] ${msg}</font>`, Timeout: 60000 }); } catch(e) {} };
+        const send = (msg) => { try { ChatRoomMessage({ Type: "LocalMessage", Sender: Player.MemberNumber, Content: `<font color="#885CB0">[PCM] ${msg}</font>`, Timeout: 60000 }); } catch(e) { pcmWarnOnce('local-message', 'PCM 本地提示訊息送出失敗：', e); } };
         if (sub === "help" || !sub) {
             send(t('shortLoaded'));
         } else if (sub === "list") {
@@ -2502,7 +2525,7 @@ export function startPCM() {
         const try_ = () => {
             if (_lifecycle.disposed) return;
             n++;
-            try { if (typeof CommandCombine === "function") { CommandCombine([{ Tag: "pcm", Description: "Liko Plugin Collection Manager", Action: handle_PCM_Command }]); return; } } catch(e) {}
+            try { if (typeof CommandCombine === "function") { CommandCombine([{ Tag: "pcm", Description: "Liko Plugin Collection Manager", Action: handle_PCM_Command }]); return; } } catch(e) { pcmWarnOnce('command-register', '/pcm 指令註冊失敗：', e); }
             if (n < 20) _lifecycle.timeout(try_, 3000);
         };
         try_();
@@ -2518,7 +2541,7 @@ export function startPCM() {
         });
         wait().then(ok => {
             if (!ok) return;
-            try { if (pcmUiSettings.showLoadNotifications) { ChatRoomMessage({ Type: "LocalMessage", Sender: Player.MemberNumber, Content: `<font color="#885CB0">[PCM] ${t('shortLoaded')}</font>`, Timeout: 60000 }); showLoadNotification("🐈‍⬛", "PCM", t('loaded', { ver: MOD_VER })); } } catch(e) {}
+            try { if (pcmUiSettings.showLoadNotifications) { ChatRoomMessage({ Type: "LocalMessage", Sender: Player.MemberNumber, Content: `<font color="#885CB0">[PCM] ${t('shortLoaded')}</font>`, Timeout: 60000 }); showLoadNotification("🐈‍⬛", "PCM", t('loaded', { ver: MOD_VER })); } } catch(e) { pcmWarnOnce('loaded-notice', 'PCM 載入完成提示失敗：', e); }
         });
     }
 
