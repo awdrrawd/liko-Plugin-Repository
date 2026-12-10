@@ -1,4 +1,4 @@
-# BC Color API 使用說明（v2.3）
+# BC Color API 使用說明（v2.4）
 
 BC 的按鈕、文字、面板全部畫在同一張 `<canvas>` 上，不是各自的 DOM 元素，所以沒辦法像
 一般網頁那樣「查元素的 CSS」。這支 API 提供三條取色路線，由上而下能用哪條就用哪條：
@@ -50,7 +50,7 @@ Color.setOverride('#eeeeee', true);
 Color.clearOverrides();
 
 // 6. 目前走的是哪條路線（除錯用）
-Color.getMode();  // -> { version:'2.3', lceAvailable:false, hooked:false, armed:false, tainted:false, lastFrameRects:0, ... }
+Color.getMode();  // -> { version:'2.4', lceAvailable:false, hooked:false, armed:false, tainted:false, lastFrameRects:0, ... }
 ```
 
 ## 典型用法

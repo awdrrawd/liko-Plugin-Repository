@@ -1,8 +1,6 @@
-> 本文件對應版本：v0.4
+> 本文件對應版本：v0.17（以 `HLF.user.js` 的 `@version` 為準）。
 >
-> v0.4 起，原本獨立的「貼貼熱修復」已併入 HLF：斷線重連時復原貼貼／拉到身邊等
-> `XCharacterDrawOrder` 配對，並在任一端移除時連動移除另一端。localStorage 快取依
-> 帳號（`Player.MemberNumber`）分開，避免多帳號互相污染。本文件以下只記錄牽引部分。
+> v0.4 曾併入「貼貼熱修復」（斷線重連時復原貼貼／拉到身邊等 `XCharacterDrawOrder` 配對，localStorage 快取依帳號分開）；目前 v0.17 的程式碼不含這部分（沒有重連復原與 localStorage 邏輯，只讀取 `XCharacterDrawOrder` 判斷牽引關係）。本文件只記錄牽引部分。
 
 ## 問題背景
 
@@ -37,44 +35,58 @@ LSCG 的牽引完全繞過 BC 原版的 `ChatRoomDoHoldLeash`，不設定 `ChatR
 - **LSCG**：牽手、抓手臂、咬住、抓耳朵… 各種抓取動作全部存在自己的 `Pairings`（`LeashedByMemberNumbers` 等），並 hook `ChatRoomCanBeLeashedBy` 回報「某人是否正牽著我」；但**不設定** `ChatRoomLeashPlayer`。所以只能靠 `ChatRoomCanBeLeashedBy` 認出。
 - **ECHO**：拉到身邊、騎上去、鑽進懷裡、抱入懷中、手推車、駕駛馬車… 等動作透過 `ChatRoomOrderTools` 的 `"follow"` 模式，把牽引者寫進被牽者的 `ChatRoomLeashPlayer`（`驾驶马车.js` 甚至直接 `ChatRoomLeashPlayer = ...` / `ChatRoomLeashList.push(...)`）。但被牽者穿的是 `贴贴`、`鞍`、`Trolley` 等**非頸部束縛**物品，沒有 Leash effect，因此 `ChatRoomCanBeLeashedBy` 往往回報為假。這正是「就算 `ChatRoomLeashPlayer` 有值，BC 原生流程還是牽不走人」的原因——原生 Beep 處理卡在 `ChatRoomCanBeLeashedBy` 這關，需要 HLF 介入強制加入。所以 ECHO 只能靠 `ChatRoomLeashPlayer` 認出。
 
-因為單看任一項都會漏掉一套系統（只看全域變數 → 漏掉 LSCG；只看 `ChatRoomCanBeLeashedBy` → 漏掉 ECHO），正確做法是取兩者的**聯集**：
+因為單看任一項都會漏掉一套系統，HLF 需要同時參考多種來源（見下方「牽引關係判斷」）。
 
-> `ChatRoomLeashPlayer === sender` **或** `ChatRoomCanBeLeashedBy(sender, Player)` 任一成立，即視為真正的牽引。
+> 歷程：v0.4 只用 `ChatRoomLeashList` / `ChatRoomLeashPlayer` 判斷 → 誤擋 LSCG；v0.5 只用 `ChatRoomCanBeLeashedBy` 判斷 → 誤擋 ECHO；v0.6 改用兩者聯集。後續版本的判斷方式已再調整，以下以 v0.17 實作為準。
 
-- 第一個條件涵蓋 **BC 原版 + ECHO**；
-- 第二個條件涵蓋 **BC 原版 + LSCG**；
-- 其他插件借用 Leash Beep 做別的事時，兩個條件都不成立，仍會被擋在外面（問題四）。
+## 補丁邏輯（v0.17）
 
-判斷通過後，HLF 再統一把發送者補進 `ChatRoomLeashPlayer`（對 ECHO 是冪等、對 LSCG 是補上原本缺的值），讓 BC 原生的牽引相關 UI（例如地圖牽引線）也認得這次牽引。
+### 牽引關係判斷（`leadsUs(id)`）
 
-（歷程：v0.4 只用 `ChatRoomLeashList` / `ChatRoomLeashPlayer` 判斷 → 誤擋 LSCG；v0.5 只用 `ChatRoomCanBeLeashedBy` 判斷 → 誤擋 ECHO；v0.6 改用聯集，兩套非官方牽引皆能涵蓋。）
+先要求 `ChatRoomCanBeLeashedBy(id, Player)` 為真；通過後，下列任一成立即視為真正的牽引：
 
-## 補丁邏輯
+1. `ChatRoomLeashPlayer === id`（BC 原版與 ECHO）。
+2. `Player.XCharacterDrawOrder.leash === "follow"`，且 `nextCharacter` 或 `prevCharacter` 為該成員。
+3. LSCG 的 `LeashingModule` 已啟用，且 `LeashedByPairings` 含該成員（LSCG 自己的牽手／抓取系統）。
 
-### Hook 1：`ServerAccountBeep`（priority 5）
+三者都不成立時，交還原版處理。注意：這與上方問題五中對 ECHO 的描述（`ChatRoomCanBeLeashedBy` 常為假）有張力——現行程式把 `ChatRoomCanBeLeashedBy` 當作前置條件。ECHO 以非頸部束縛物品牽引時是否仍會被接手，需要在遊戲內確認。
 
-攔截所有 `BeepType: "Leash"` 的 Beep，處理流程如下：
+### Hook 1：`ServerAccountBeep`（priority 100）
 
-1. **自我訊息防護**：若 Beep 的發送者號碼等於自己的 `MemberNumber`，視為與己無關的訊息，直接忽略，不做任何狀態變更。用來因應問題三中「插件也會通知移動者自己」的情況。
-2. **去重／防抖**：對「同一位發送者 + 同一個房間」的 Beep，在短時間窗內（目前 3 秒）只處理第一次，其餘視為重複訊息忽略。
-3. **加入互斥鎖**：上一次加入房間的流程尚未結束時，忽略新進來的 Beep，避免兩個加入流程併發搶跑造成狀態錯亂。
-4. **牽引關係守門（聯集判斷）**：確認發送者確實與我們有牽引關係，才由 HLF 接手；否則交還原版處理、不攔截、不切房。判斷條件為 `ChatRoomLeashPlayer === sender`（涵蓋 BC 原版與 ECHO）**或** `ChatRoomCanBeLeashedBy(sender, Player)`（涵蓋 BC 原版與 LSCG）任一成立。之所以取聯集，是因為三套系統記錄牽引狀態的方式不同、沒有單一判斷能全部涵蓋（詳見問題五）。這樣**既能涵蓋 LSCG／ECHO 兩套非官方牽引，又能擋掉其他插件借用 Leash Beep 的情況**（問題四）。
-5. **補設 `ChatRoomLeashPlayer`**：通過守門後，統一把發送者號碼寫入 `ChatRoomLeashPlayer`（對 ECHO 是冪等、對 LSCG 是補上原本缺的值）。這一步是為了讓 BC 原生的牽引相關 UI／邏輯（例如地圖牽引線）也認得這次牽引（問題二、問題五）。
-6. **性別判定**：呼叫 `ChatSelectGendersAllowed` 在客戶端先行判斷。若不符合，向牽引者發送 `HLF` 的 `GenderFail` 通知並取消本次加入（不會呼叫 `ServerRoomJoin`）。
-7. **加入房間前二次確認**：正式呼叫 `ServerRoomJoin` 前，再次確認目前是否已經在目標房間內，避免同步判斷與非同步執行之間的極短時間差造成誤判、重複切房。
-8. **狀態清理**：任何不需要（或不應該）實際加入房間的分支——已經在目標房間、加入成功／失敗——結束前都會把 `ChatRoomLeashPlayer` 重設回 `null`，避免殘留狀態污染之後的判斷。
+依序處理，前面的分支成立就不再往下：
 
-### Hook 2：`ChatRoomSync`（priority 0）—— 規劃中／尚未實作
+1. **`HLF_LeashAck` 確認 Beep**：對方跟到房間後回送的內部通知。收到後記錄防抖並直接吞掉，不彈出通知。
+2. 不是 `BeepType: "Leash"`，或沒有 `ChatRoomName` → `next(args)` 交還原版。
+3. `Liko.HLF.debug_ban` 開啟（測試用）→ `next(args)`，不由 HLF 處理。
+4. Beep 的 `Message` 含有跳過清單 `LEASH_SKIP_MESSAGE_KEYS` 的 key → `next(args)`。這份清單目前是空陣列，保留給之後需要排除的問題插件。
+5. 發送者不是整數，或等於自己的 `MemberNumber` → 直接忽略（因應問題三中「插件也會通知移動者自己」的情況）。
+6. **雙向牽引防抖**：10 秒內（`LEASH_DEBOUNCE_MS`）已成功牽引到同一房間的同一對象，忽略此請求，避免雙向牽手造成 A 拉 B、B 又拉回 A 的乒乓循環。
+7. `Player.OnlineSharedSettings.AllowPlayerLeashing === false` → 忽略。
+8. `leadsUs(發送者)` 成立 → 交給 `Leash.request(...)` 接手；否則 `next(args)`。其他插件借用 Leash Beep 做別的事時（問題四）會落在這個分支，由原版處理。
 
-> ⚠️ 以下為原始設計構想，目前程式碼尚未實作此 Hook，僅保留說明供後續評估。
+### 換房佇列（`Leash.request` / `pump`）
 
-每次成功進入房間時，若有牽引狀態（`ChatRoomLeashPlayer != null`），啟動一個 3 秒計時器：
+- 只保留最新一筆目標（`target`）。正在換房（`busy`）時，新請求只更新目標；結束後有 5 秒冷卻，冷卻期間的請求會重設計時，冷卻結束後才處理。
+- 每次處理前確認：已在目標房間，或牽引者已不再牽引我們 → 放棄。
+- **性別判定**：`ChatSelectGendersAllowed(space, Player.GetGenders())` 不符合時，不加入房間；若 `ChatRoomLeashPlayer` 仍是該牽引者，就清成 `null` 並呼叫 `CharacterRefreshLeash(Player)`。目前不會向牽引者發送失敗通知。
+- 若目前在房間內，先 `ChatRoomLeave()` 並切到 `ChatSearch`，再呼叫 `ServerRoomJoin(房名)`。加入失敗時記錄警告（`ServerInProgressError` 除外）。
+- 加入成功後記錄本地防抖，並以 `HLF_LeashAck` Beep 回報牽引者，讓對方也記錄防抖。
 
-- 3 秒後還在同一房間 → 正常，清除緩存
-- 3 秒後不在任何房間（被踢出到大廳）→ 重試加入一次，且只重試一次，避免無限迴圈
+### Hook 2：`ServerSend`（priority 100）
 
-#### 為什麼需要重試機制
+只在 `debug_Beep` 開啟時記錄送出的 Leash Beep，不改變行為。
 
-WCE 的 `instantMessenger` 在某些情況下會在 Sub 加入房間的同時也發出加入請求，導致伺服器收到重複加入，第二次 `ChatRoomSync` 觸發時 `ChatRoomData` 已有值，BC 判定為重複加入並踢出。重試機制就是為了在這種情況下讓 Sub 能成功穩定地落在正確的房間裡。
+### 除錯開關
 
-此問題目前是否仍會發生、是否需要補上這段實作，待後續確認後再更新本文件與程式碼。
+| 開關 | 說明 |
+| --- | --- |
+| `Liko.HLF.debug_Beep = true` | 在主控台輸出 Leash Beep 的收發內容、防抖與牽引成功訊息 |
+| `Liko.HLF.debug_ban = true` | 測試用：HLF 不處理任何牽引請求（交還原版） |
+
+### 規劃中／尚未實作：`ChatRoomSync` 重試
+
+> 以下為原始設計構想，目前程式碼沒有 `ChatRoomSync` Hook，僅保留說明供後續評估。
+
+每次成功進入房間時，若有牽引狀態（`ChatRoomLeashPlayer != null`），啟動 3 秒計時器：3 秒後還在同一房間就清除緩存；不在任何房間（被踢到大廳）則重試加入一次，且只重試一次，避免無限迴圈。
+
+起因：WCE 的 `instantMessenger` 在某些情況下會在 Sub 加入房間的同時也發出加入請求，導致伺服器收到重複加入，第二次 `ChatRoomSync` 觸發時 `ChatRoomData` 已有值，BC 判定為重複加入並踢出。此問題目前是否仍會發生、是否需要補上這段實作，待後續確認後再更新本文件與程式碼。

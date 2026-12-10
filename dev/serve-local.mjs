@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = normalize(join(fileURLToPath(new URL('.', import.meta.url)), '..')); // repo 根
 const PORT = Number(process.env.PORT) || 5175;
+// 只監聽本機迴路位址：CORS 為 *，不應讓區域網路上的其他裝置讀到整個工作區。
+// 需要其他位址時才設定 HOST（例如 HOST=0.0.0.0），自行承擔暴露風險。
+const HOST = process.env.HOST || '127.0.0.1';
 
 const TYPES = {
     '.js': 'application/javascript; charset=utf-8',
@@ -27,9 +30,12 @@ const TYPES = {
 const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
     try {
         const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
+        // 不提供隱藏路徑（.git、.env 等）與 node_modules
+        if (rel.split(/[\\/]+/).some(part => part.startsWith('.') || part === 'node_modules')) { res.statusCode = 403; return res.end('403'); }
         const path = normalize(join(ROOT, rel));
         // 防目錄穿越：解析後必須仍在 ROOT 底下
         if (path !== ROOT && !path.startsWith(ROOT + sep)) { res.statusCode = 403; return res.end('403'); }
@@ -55,9 +61,9 @@ server.on('error', (err) => {
     process.exit(1);
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
     console.log(`🐈‍⬛ [dev server] serving  ${ROOT}`);
-    console.log(`🐈‍⬛ [dev server] at       http://localhost:${PORT}/  (CORS on, no-store)`);
+    console.log(`🐈‍⬛ [dev server] at       http://localhost:${PORT}/  (綁定 ${HOST}，CORS on, no-store)`);
     console.log(`🐈‍⬛ [dev server] loader   → 安裝 PCM_Loader.local.user.js 後重整 BC`);
     console.log(`🐈‍⬛ [dev server] 停止：Ctrl+C`);
 });

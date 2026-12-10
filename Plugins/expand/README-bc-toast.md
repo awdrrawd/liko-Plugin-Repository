@@ -1,4 +1,4 @@
-# BC Toast 系統使用說明（BC_toast_system.user.js，v2.0）
+# BC Toast 系統使用說明（BC_toast_system.user.js，v2.1）
 
 在畫面上浮出一則會自動淡出、可堆疊排列的提示文字（toast）。不需要自己刻 DOM 動畫、不用管定位與淡出，適合拿來顯示「已儲存設定」「已複製」「錯誤」這類短暫回饋。無外部依賴。
 
@@ -58,7 +58,7 @@ toast?.("上傳失敗", 4000, "#ff5555");           // 紅色錯誤提示
 
 - toast 是 `position: fixed`、`z-index: 9999`、`pointer-events: none`（不擋點擊），畫在 `document.body` 上，跟 BC 的 `MainCanvas` 繪製流程無關，不需要 hook 任何 BC 函式。
 - 文字走 `textContent`，不解析 HTML；支援換行與長文字自動折行，不支援富文本。
-- 版本讀 `window.Liko.__Sys_Toast__._version`（目前 `"2.0"`）。
+- 版本讀 `window.Liko.__Sys_Toast__._version`（目前 `"2.1"`）。
 
 ## v2 提示管理與風格
 

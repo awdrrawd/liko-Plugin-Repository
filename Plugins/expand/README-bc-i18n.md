@@ -28,7 +28,7 @@ const results = await flags.ready;      // 啟動預載的 allSettled 結果，�
 
 國旗 API 接受的是**國家／地區碼**；語言必須先經 `forLanguage()`，避免將越南語 `VI` 與美屬維京群島 `vi` 混淆。`languageCountries` 是唯讀的預設對照；插件可自行決定英語改用 `us`。對照已涵蓋 MAT 的 24 種語言，但不會因此增加預設 11 面的預載；MAT 開啟語言清單時才預載其完整清單。
 
-國旗服務 API 版本為 `1.1.0`（翻譯引擎仍是 `2.2.0`），另提供顯示轉接：
+國旗服務 API 版本為 `1.1.0`（引擎版本為 `2.3.0`），另提供顯示轉接：
 
 ```js
 flags.renderLabel(labelNode, '🇹🇼 繁體中文'); // 先顯示文字；圖片成功解碼才替換國旗
@@ -73,7 +73,7 @@ CDN / 取得網址：
 - **語言 fallback 鏈**：目標語言 →（`TW`↔`CN` 互退、再退 `ZH`）→ `EN` → 表中任一。
 - **字庫來源**：新專案統一使用每語言一份 `.json` 純資料；`loadScript()` 僅保留給既有單檔插件相容。
 - **防重複載入**：`window.Liko.__Sys_i18n__` 與 `__Sys_L10N__` 都存在時，後續載入自動跳過，不會洗掉他人已註冊字庫。
-- **目前版本**：`2.2.0`；新增獨立 Flags 全域，並保留 `normalizeLang()`、`onChange()`、capabilities，以及可獨立呼叫的 `L10N.localize(data)`。
+- **目前版本**：`2.3.0`（國旗服務自 2.2.0 加入）；含獨立 Flags 全域，並保留 `normalizeLang()`、`onChange()`、capabilities，以及可獨立呼叫的 `L10N.localize(data)`。
 
 ---
 
@@ -138,7 +138,7 @@ Liko.__Sys_i18n__.t('MYMOD', 'loaded', { v: '1.0' }, myLang());
 ## 3. `window.Liko.__Sys_i18n__` API（介面字串）
 
 ```js
-i18n.version                       // '2.2.0'
+i18n.version                       // '2.3.0'
 i18n.detectLang()                  // → 'TW' | 'CN' | 'EN' | 'JP' | ...
 i18n.register(ns, strings)         // strings = { key: { EN, TW, CN, JP, ... } }
 i18n.has(ns, key)                  // boolean

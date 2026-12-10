@@ -111,6 +111,11 @@ import(`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=$
 
 - [BC 插件開發指南](docs/BC插件開發指南.md)
 - [自訂捲軸與拖曳捲動指南](docs/自訂捲軸與拖曳捲動指南.md)
+- [插件清單維護說明](scripts/README.md)：來源檔、建置流程與測試維護
+- [建置與自動檢查（CI）](docs/README-CI.md)
+- [共用 i18n 手動同步](docs/manual-i18n-sync.md)
+- 公開 API：[MAT 翻譯 API](docs/README-MAT-API.md)、[媒體插件 API](docs/README-media-API.md)
+- [維護稽核紀錄](docs/maintenance-audits.md)：相容性與錯誤可見性檢查，含待處理清單
 
 ## 授權
 

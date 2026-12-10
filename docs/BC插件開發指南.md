@@ -27,33 +27,33 @@
 
 ## 2. 原始碼與實作來源
 
-以下相對連結以本文件所在的 `liko-Plugin-Repository/docs` 為起點；跨專案連結依賴工作區維持目前的並列目錄結構。上傳到單一 Git 倉庫後，跨倉庫連結不一定能開啟。
+LCE、FCM、AEE、HSC 的連結指向各自 GitHub 倉庫的 `main` 分支；BC 遊戲本體、bondage-club-extended、LSCG 只標示作者本機工作區的並列目錄路徑（`BCJS/...`），不是可點擊的連結，需自行取得對應原始碼。SDK 為本倉庫內的檔案。
 
 | 來源 | 用途與閱讀入口 |
 | --- | --- |
-| [BC 遊戲本體](../../BCJS/Bondage-College-master/BondageClub) | 原生函式簽名、狀態、副作用的基準 |
+| BC 遊戲本體（`BCJS/Bondage-College-master/BondageClub`） | 原生函式簽名、狀態、副作用的基準 |
 | [指定 SDK](../Plugins/expand/bcmodsdk.js) | `registerMod`、hook chain、patch、卸載；這是 SDK，不是完整插件載入器 |
-| [SDK 型別](../../BCJS/Bondage-College-master/BondageClub/Scripts/lib/bcmodsdk.d.ts) | 查 API 合約；與指定 SDK 有差異時以實際載入版本為準 |
-| [LCE 直式入口](../../BC-LCE/src/features/vertical/index.js) | 畫面判定、resize、安裝與移除 |
-| [LCE 聊天室／Dialog 映射](../../BC-LCE/src/features/vertical/chatroom.js) | Canvas 區域複製、座標反算、事件注入、DOM 搬移 |
-| [FCM 頭像與資料庫](../../BC-FCM/src/data/profile-db.js) | 擷取、等待穩定、IndexedDB、角色重建及清理 |
-| [FCM 原生事件 hooks](../../BC-FCM/src/core/hooks.js) | 角色進房／更新後接續處理、UI 插入 |
-| [AEE 繪圖 hooks](../../BC-AEE/src/hooks/drawingHooks.ts) | `CharacterLoadCanvas`、`GLDrawImage`、圖層擷取 |
-| [AEE 渲染 hooks](../../BC-AEE/src/hooks/renderHooks.ts) | 變形作用域、Canvas／WebGL 處理 |
-| [AEE 圖層拾取](../../BC-AEE/src/controllers/appearancePickerController.ts) | 從實際繪圖參數回推點擊圖層 |
-| [HSC 座標](../../BC-HSC/src/util/geometry.js) | 角色錨點、身高／姿勢轉換、DOM 定位 |
-| [HSC hooks](../../BC-HSC/src/core/hooks.js) | 繪製位置與遊戲事件整合 |
-| [HSC 特效生命週期](../../BC-HSC/src/effects/lifecycle.js) | 取消工作、避免舊非同步回呼復活 |
+| SDK 型別（`BCJS/Bondage-College-master/BondageClub/Scripts/lib/bcmodsdk.d.ts`） | 查 API 合約；與指定 SDK 有差異時以實際載入版本為準 |
+| [LCE 直式入口](https://github.com/awdrrawd/BC-LCE/blob/main/src/features/vertical/index.js) | 畫面判定、resize、安裝與移除 |
+| [LCE 聊天室／Dialog 映射](https://github.com/awdrrawd/BC-LCE/blob/main/src/features/vertical/chatroom.js) | Canvas 區域複製、座標反算、事件注入、DOM 搬移 |
+| [FCM 頭像與資料庫](https://github.com/awdrrawd/BC-FCM/blob/main/src/data/profile-db.js) | 擷取、等待穩定、IndexedDB、角色重建及清理 |
+| [FCM 原生事件 hooks](https://github.com/awdrrawd/BC-FCM/blob/main/src/core/hooks.js) | 角色進房／更新後接續處理、UI 插入 |
+| [AEE 繪圖 hooks](https://github.com/awdrrawd/BC-AEE/blob/main/src/hooks/drawingHooks.ts) | `CharacterLoadCanvas`、`GLDrawImage`、圖層擷取 |
+| [AEE 渲染 hooks](https://github.com/awdrrawd/BC-AEE/blob/main/src/hooks/renderHooks.ts) | 變形作用域、Canvas／WebGL 處理 |
+| [AEE 圖層拾取](https://github.com/awdrrawd/BC-AEE/blob/main/src/controllers/appearancePickerController.ts) | 從實際繪圖參數回推點擊圖層 |
+| [HSC 座標](https://github.com/awdrrawd/BC-HSC/blob/main/src/util/geometry.js) | 角色錨點、身高／姿勢轉換、DOM 定位 |
+| [HSC hooks](https://github.com/awdrrawd/BC-HSC/blob/main/src/core/hooks.js) | 繪製位置與遊戲事件整合 |
+| [HSC 特效生命週期](https://github.com/awdrrawd/BC-HSC/blob/main/src/effects/lifecycle.js) | 取消工作、避免舊非同步回呼復活 |
 
-搜尋優先讀 `src` 與原生呼叫端。`dist`、壓縮 userscript、`Plugins/Temp` 用來確認實際發布內容；不要把不同版本的片段混成一個假想 API。複用程式前也要確認來源授權與署名要求。
+搜尋優先讀 `src` 與原生呼叫端。`dist`、壓縮 userscript、`Temp/` 用來確認實際發布內容；不要把不同版本的片段混成一個假想 API。複用程式前也要確認來源授權與署名要求。
 
 ## 3. 第一個可運行插件
 
 ### 3.1 登入與載入是不同階段
 
-這份 R131 提供公開函式 `ServerIsLoggedIn()` 與 `ServerIsLoggedInAsync()`，見 [Server.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Server.js)。後者先等遊戲載入，再等登入成功。
+這份 R131 提供公開函式 `ServerIsLoggedIn()` 與 `ServerIsLoggedInAsync()`，見 Server.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Server.js`）。後者先等遊戲載入，再等登入成功。
 
-[Game.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Game.js) 將 `GameReadyState.login` 標為 private，註解要求使用 `ServerIsLoggedInAsync`。不要直接依賴這個內部 Promise，也不要把頂層 `const` 一律當作 `window` 屬性。
+Game.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Game.js`） 將 `GameReadyState.login` 標為 private，註解要求使用 `ServerIsLoggedInAsync`。不要直接依賴這個內部 Promise，也不要把頂層 `const` 一律當作 `window` 屬性。
 
 初始化順序：
 
@@ -183,7 +183,7 @@ A 前置 → B 前置 → 原生函式 → B 後置 → A 後置
 
 ### 5.1 做出的效果
 
-LCE 的 [chatroom.js](../../BC-LCE/src/features/vertical/chatroom.js) 將原生 Dialog 所在的 Canvas 右半部複製到直式畫面的另一區，再把點擊反算回原生位置，交回遊戲處理。它不是替每個原生按鈕重寫業務邏輯。
+LCE 的 [chatroom.js](https://github.com/awdrrawd/BC-LCE/blob/main/src/features/vertical/chatroom.js) 將原生 Dialog 所在的 Canvas 右半部複製到直式畫面的另一區，再把點擊反算回原生位置，交回遊戲處理。它不是替每個原生按鈕重寫業務邏輯。
 
 必須分清三個座標空間：
 
@@ -211,7 +211,7 @@ function mapToSource(clientX, clientY, dest, source) {
 
 LCE 的 `drInjectClick` 除了設定 BC 滑鼠座標，也把映射結果換算成原 Canvas 的 `clientX/clientY`，派送 Pointer／Mouse 事件。它暫時處理合成 pointer 的 capture 問題，並在 `finally` 恢復方法，之後清除殘留滑鼠座標。
 
-這是特定輸入管線的整合方案。移植時要追 [Mouse.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Mouse.js) 的事件處理與實際入口，不能假設同時派送多組事件一定安全：最重要的驗收是「一次觸控只觸發一次原生操作」。合成事件也不等同於可信的使用者手勢，不能假設能解鎖所有瀏覽器功能。
+這是特定輸入管線的整合方案。移植時要追 Mouse.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Mouse.js`） 的事件處理與實際入口，不能假設同時派送多組事件一定安全：最重要的驗收是「一次觸控只觸發一次原生操作」。合成事件也不等同於可信的使用者手勢，不能假設能解鎖所有瀏覽器功能。
 
 ### 5.3 DOM 與生命週期
 
@@ -225,7 +225,7 @@ Canvas 複製不會複製 Dialog 的 DOM 輸入框、選色器或第三方 React
 
 ### 6.1 完整處理鏈
 
-[profile-db.js](../../BC-FCM/src/data/profile-db.js) 提供兩條來源：已有角色 Canvas 的快照，以及保存的角色 bundle 重建。基本流程是：
+[profile-db.js](https://github.com/awdrrawd/BC-FCM/blob/main/src/data/profile-db.js) 提供兩條來源：已有角色 Canvas 的快照，以及保存的角色 bundle 重建。基本流程是：
 
 ```text
 取得角色資料 → 取得／重建角色 → 等待貼圖與 Canvas 更新
@@ -267,7 +267,7 @@ FCM 使用 IndexedDB 保存頭像，並有記憶體快取、更新事件及舊�
 | 單層翻轉、斜切、拾取 | AEE 的 GLDrawImage／renderHooks／picker | 包含變換作用域與後端差異 |
 | 道具自己的動態繪製 | Asset 的 DynamicScriptDraw 與對應實作 | 依具體資產查看呼叫契約 |
 
-不是所有圖片都經過 `DrawImage`。原生 [Character.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Character.js)、[CommonDraw.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/CommonDraw.js)、[GLDraw.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/GLDraw.js) 與 [Drawing.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Drawing.js) 分別承擔角色資料整理、圖層組合、渲染與畫面繪製。
+不是所有圖片都經過 `DrawImage`。原生 Character.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Character.js`）、CommonDraw.js（`BCJS/Bondage-College-master/BondageClub/Scripts/CommonDraw.js`）、GLDraw.js（`BCJS/Bondage-College-master/BondageClub/Scripts/GLDraw.js`） 與 Drawing.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Drawing.js`） 分別承擔角色資料整理、圖層組合、渲染與畫面繪製。
 
 ### 7.2 AEE：深入圖層時如何限制作用範圍
 
@@ -281,7 +281,7 @@ AEE 在 `CharacterLoadCanvas` 附近追蹤角色與拾取資料，在 `GLDrawIma
 
 ### 7.3 HSC：從角色位置到 DOM 位置
 
-[geometry.js](../../BC-HSC/src/util/geometry.js) 的基本方式是使用實際繪製的 x／y／zoom，加上身高比例與原生 `CharacterAppearanceXOffset`、`CharacterAppearanceYOffset`，再把 BC 座標換成 CSS 像素。
+[geometry.js](https://github.com/awdrrawd/BC-HSC/blob/main/src/util/geometry.js) 的基本方式是使用實際繪製的 x／y／zoom，加上身高比例與原生 `CharacterAppearanceXOffset`、`CharacterAppearanceYOffset`，再把 BC 座標換成 CSS 像素。
 
 ```js
 function bcToClient(x, y, canvas) {
@@ -297,7 +297,7 @@ function bcToClient(x, y, canvas) {
 
 HSC 優先取 `DrawCharacter` 記錄的實際錨點，再回退到 overlay 的位置。這可處理部分其他插件造成的角色位移，但不是對所有變換的保證。嘴部／眼睛位置中的校正值也屬於效果設定，需要視覺驗收。
 
-resize、捲動或版面改變後應更新快取矩形。離房、換頁、目標消失或停用時，除了取消動畫，也要使舊的非同步工作失效；可參考 HSC 的 generation／checkpoint 與 [run.js](../../BC-HSC/src/effects/run.js)。
+resize、捲動或版面改變後應更新快取矩形。離房、換頁、目標消失或停用時，除了取消動畫，也要使舊的非同步工作失效；可參考 HSC 的 generation／checkpoint 與 [run.js](https://github.com/awdrrawd/BC-HSC/blob/main/src/effects/run.js)。
 
 驗收：不同姿勢與身高、不同 zoom、角色移動／重排／分頁、視窗縮放、直式模式、停用時仍有排程中的效果，以及同時啟用其他角色繪圖插件。
 
@@ -376,7 +376,7 @@ function saveMyPluginRule(nextRule) {
 
 ### 8.3 OnlineSharedSettings：本地 R131 會保留額外欄位
 
-這點修正舊版指南：本地 [Preference.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Preference.js) 與 Server 的角色驗證，使用 `ValidationApplyRecord(..., true)`；[Validation.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Validation.js) 的 `allowExtraKeys` 會保留額外欄位。因此不能說「自訂欄位一律會被丟棄」。
+這點修正舊版指南：本地 Preference.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Preference.js`） 與 Server 的角色驗證，使用 `ValidationApplyRecord(..., true)`；Validation.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Validation.js`） 的 `allowExtraKeys` 會保留額外欄位。因此不能說「自訂欄位一律會被丟棄」。
 
 客戶端行為不等於伺服器對任意內容／大小的保證。使用自訂公開狀態時，以插件名稱分組並帶版本，只傳需要公開的資料；不能把它當成秘密儲存區。接收端須驗證型別、長度、允許值，不能把其他玩家送來的欄位直接當作操作授權。
 
@@ -403,9 +403,9 @@ ServerAccountUpdate.QueueData({ OnlineSharedSettings: Player.OnlineSharedSetting
 
 本地對照來源：
 
-- [BCX errorReporting.ts](../../BCJS/bondage-club-extended-master/src/errorReporting.ts)：量測 outgoing message，在超過 `180_000` 時回報問題。
-- [BCX utils.ts](../../BCJS/bondage-club-extended-master/src/utils.ts)：`measureDataSize` 使用 JSON 序列化與 `TextEncoder` 量測位元組，不是 `.length`。
-- [LSCG outfitCollection.ts](../../BCJS/LSCG-main/src/Settings/OutfitCollection/outfitCollection.ts)：衣櫃儲存採 `MAX_BYTES = 180000`。
+- BCX errorReporting.ts（`BCJS/bondage-club-extended-master/src/errorReporting.ts`）：量測 outgoing message，在超過 `180_000` 時回報問題。
+- BCX utils.ts（`BCJS/bondage-club-extended-master/src/utils.ts`）：`measureDataSize` 使用 JSON 序列化與 `TextEncoder` 量測位元組，不是 `.length`。
+- LSCG outfitCollection.ts（`BCJS/LSCG-main/src/Settings/OutfitCollection/outfitCollection.ts`）：衣櫃儲存採 `MAX_BYTES = 180000`。
 
 要量測的是**實際提交的整個 payload**，包括鍵名、JSON 包裝、巢狀 JSON 字串的跳脫、同包其他欄位及協定開銷。設定值能塞進 180K，不表示裝進 AccountUpdate 後仍能送出。中文、emoji 的字元數與 UTF-8 bytes 也不相同。
 
@@ -517,7 +517,7 @@ Base64 是編碼，不是壓縮，通常會增加大小。壓縮後再 Base64 �
 
 ### 9.1 完整設定頁：Canvas 按鈕與 DOM 輸入框
 
-原生入口分成兩個檔案：[Preference.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Preference.js) 負責註冊，[Extensions.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Extensions.js) 負責開啟、執行與清理。可搭配 [LCE 設定頁](../../BC-LCE/src/settings/settings-page.js) 與 [HSC 設定頁](../../BC-HSC/src/ui/preference.js) 閱讀。
+原生入口分成兩個檔案：Preference.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Preference.js`） 負責註冊，Extensions.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Extensions.js`） 負責開啟、執行與清理。可搭配 [LCE 設定頁](https://github.com/awdrrawd/BC-LCE/blob/main/src/settings/settings-page.js) 與 [HSC 設定頁](https://github.com/awdrrawd/BC-HSC/blob/main/src/ui/preference.js) 閱讀。
 
 | callback／欄位 | R131 的實際契約 |
 | --- | --- |
@@ -606,7 +606,7 @@ function registerExampleSettingsPage() {
 
 ### 9.2 InformationSheet：顯示與操作使用同一個角色
 
-R131 的 [InformationSheet.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Character/InformationSheet/InformationSheet.js) 把 `InformationSheetSelection` 定義為角色物件或 null；不是會員編號。FCM 中同時接受數字與物件是其相容做法，不能反推原生型別。
+R131 的 InformationSheet.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/InformationSheet/InformationSheet.js`） 把 `InformationSheetSelection` 定義為角色物件或 null；不是會員編號。FCM 中同時接受數字與物件是其相容做法，不能反推原生型別。
 
 下面是可整合的按鈕安裝函式。傳入已註冊的 mod API，以及開啟自己面板的同步 callback；位置沿用 FCM 案例附近的區域，**與 FCM 同時啟用時需另行安排位置**。
 
@@ -641,7 +641,7 @@ Dialog 的焦點則要沿 `CharacterGetCurrent()`、`FocusGroup`、`DialogFocusI
 
 ### 9.3 Inventory：操作、刷新與同步分三步
 
-原生 [Inventory.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Inventory.js) 與 [Appearance.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Character/Appearance/Appearance.js) 的幾個關鍵行為：
+原生 Inventory.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Inventory.js`） 與 Appearance.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Appearance/Appearance.js`） 的幾個關鍵行為：
 
 | 函式 | 核對到的行為 | 不應假設的事情 |
 | --- | --- | --- |
@@ -665,7 +665,7 @@ Dialog 的焦點則要沿 `CharacterGetCurrent()`、`FocusGroup`、`DialogFocusI
 
 ### 9.4 聊天室更新：函式名稱不能代替 payload 檢查
 
-在本地 [ChatRoom.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Online/ChatRoom/ChatRoom.js) 中：
+在本地 ChatRoom.js（`BCJS/Bondage-College-master/BondageClub/Screens/Online/ChatRoom/ChatRoom.js`） 中：
 
 | 呼叫 | 客戶端實際送出的重點 | 使用前提／副作用 |
 | --- | --- | --- |
@@ -684,7 +684,7 @@ Action 的 Content 通常與原生字典／本地化標籤配合。自訂標籤�
 
 ### 9.5 多人插件偵測：公開設定不代表插件正在執行
 
-[AEE presence](../../BC-AEE/src/core/aeePresence.ts) 是可閱讀的完整案例：公開設定保存版本與功能宣告；實際在線狀態使用 Hidden 訊息的 request／reply、nonce、有效期限與房間成員檢查。
+[AEE presence](https://github.com/awdrrawd/BC-AEE/blob/main/src/core/aeePresence.ts) 是可閱讀的完整案例：公開設定保存版本與功能宣告；實際在線狀態使用 Hidden 訊息的 request／reply、nonce、有效期限與房間成員檢查。
 
 值得複用的是這個區分：角色帳號上還留著插件資料，不代表目前瀏覽器仍載入插件。反過來，沒有收到回應也可能是延遲，UI 宜顯示「尚未確認」，不要當成永久不支援。
 
@@ -725,7 +725,7 @@ R131 提供 `ChatRoomRegisterMessageHandler`。其 `ChatRoomMessageRunHandlers` 
 
 先查 Item 的 `Asset.Archetype` 與對應資料，不能把所有道具都當成只有一個 `Property.Type`。本地 Typed／Vibrating／Modular 等系統使用自己的選項資料與 TypeRecord；從最接近的原生道具移植時，要一起讀選項定義、初始化、驗證、套用、更新與發布訊息。
 
-本輪對照 [ExtendedItem.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/ExtendedItem.js) 與 [TypedItem.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/TypedItem.js)，確認以下行為：
+本輪對照 ExtendedItem.js（`BCJS/Bondage-College-master/BondageClub/Scripts/ExtendedItem.js`） 與 TypedItem.js（`BCJS/Bondage-College-master/BondageClub/Scripts/TypedItem.js`），確認以下行為：
 
 | 入口 | 重要細節 |
 | --- | --- |
@@ -751,16 +751,16 @@ R131 提供 `ChatRoomRegisterMessageHandler`。其 `ChatRoomMessageRunHandlers` 
 
 | 區域／來源 | 已確認或應檢查的行為 | 對插件的影響 |
 | --- | --- | --- |
-| [Character.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Character.js)：`CharacterRefresh` | 預設 `Push=true`；整理 effect／pose、重建 Canvas，玩家會同步外觀，預設也可能刷新 Dialog | 不能當成便宜的純重畫；預覽要明確決定 push 與 Dialog 行為 |
+| Character.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Character.js`）：`CharacterRefresh` | 預設 `Push=true`；整理 effect／pose、重建 Canvas，玩家會同步外觀，預設也可能刷新 Dialog | 不能當成便宜的純重畫；預覽要明確決定 push 與 Dialog 行為 |
 | 同檔：`CharacterLoadCanvas` | 從 Appearance 建立 DrawAppearance／DrawPoseMapping，排序、遮罩、角色 hooks、身高與 Canvas 重建，最後清 MustDraw | 瞬間改 DrawAppearance 可能在下一次重建消失；需找穩定的渲染入口 |
 | 同檔：`CharacterDelete` | 依 ID 找到角色，清動畫並從全域集合移除 | 預覽／頭像角色需要所有權，不能刪仍被其他功能共用的角色 |
-| [ChatRoom.js](../../BCJS/Bondage-College-master/BondageClub/Screens/Online/ChatRoom/ChatRoom.js)：`ChatRoomSync` | 本版本為 async | 等完成後再讀新房間／角色狀態；延遲工作也要防止已離房 |
-| [Server.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Server.js) | 登入 API、欄位佇列、ExtensionSettings 單鍵更新、送出限流 | 不混用登入、連線與資源就緒；保存與廣播分開驗證；同步 `undefined` 會丟錯；每 1200 ms 最多 14 則 |
-| [Validation.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Validation.js) | `ValidationApplyRecord` 是否保留額外欄位由參數決定 | 必須讀呼叫端，不能只看驗證表就推斷封閉 schema |
-| [GLDraw.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/GLDraw.js) | 含 context lost／恢復相關處理 | 只攔 WebGL 的效果要定義失效與 fallback 行為 |
-| [Dialog.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Dialog.js) | 多種選單與角色互動狀態，應沿實際按鈕呼叫追蹤 | 顯示、點擊、權限與退出不是單一 Draw hook 就能完成 |
-| [Element.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Element.js)、[Mouse.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Mouse.js) | 核對 DOM 定位與事件轉換 | 直式映射必須同時驗證畫面與輸入，避免重複位移與重複點擊 |
-| [Inventory.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/Inventory.js)、[ExtendedItem.js](../../BCJS/Bondage-College-master/BondageClub/Scripts/ExtendedItem.js) | 應沿原生操作追蹤 Property、權限與同步 | 直接改物件成功不代表原生驗證與多人流程成功 |
+| ChatRoom.js（`BCJS/Bondage-College-master/BondageClub/Screens/Online/ChatRoom/ChatRoom.js`）：`ChatRoomSync` | 本版本為 async | 等完成後再讀新房間／角色狀態；延遲工作也要防止已離房 |
+| Server.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Server.js`） | 登入 API、欄位佇列、ExtensionSettings 單鍵更新、送出限流 | 不混用登入、連線與資源就緒；保存與廣播分開驗證；同步 `undefined` 會丟錯；每 1200 ms 最多 14 則 |
+| Validation.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Validation.js`） | `ValidationApplyRecord` 是否保留額外欄位由參數決定 | 必須讀呼叫端，不能只看驗證表就推斷封閉 schema |
+| GLDraw.js（`BCJS/Bondage-College-master/BondageClub/Scripts/GLDraw.js`） | 含 context lost／恢復相關處理 | 只攔 WebGL 的效果要定義失效與 fallback 行為 |
+| Dialog.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Dialog.js`） | 多種選單與角色互動狀態，應沿實際按鈕呼叫追蹤 | 顯示、點擊、權限與退出不是單一 Draw hook 就能完成 |
+| Element.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Element.js`）、Mouse.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Mouse.js`） | 核對 DOM 定位與事件轉換 | 直式映射必須同時驗證畫面與輸入，避免重複位移與重複點擊 |
+| Inventory.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Inventory.js`）、ExtendedItem.js（`BCJS/Bondage-College-master/BondageClub/Scripts/ExtendedItem.js`） | 應沿原生操作追蹤 Property、權限與同步 | 直接改物件成功不代表原生驗證與多人流程成功 |
 
 高頻路徑另查：是否每幀掃描全部角色、建立 DOM／圖片、序列化設定、重建所有 Canvas 或送網路訊息。把資料更新與繪製分開，使用有失效條件的快取；沒有量測前，不宣稱某個 hook 必然造成效能問題。
 

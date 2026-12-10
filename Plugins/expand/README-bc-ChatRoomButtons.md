@@ -93,7 +93,7 @@ crb.remove('my-plugin');
 | `setPlain(id, on = true)` | 動態切換該按鈕的 plain 樣式。 |
 | `openSettings()` | 以程式方式開啟設定面板，效果等同點擊 `chat-room-send`。 |
 | `applyLayout()` | 強制重新排版（一般不需要手動呼叫）。 |
-| `Version` | 版本字串，目前為 `'1.0'`。 |
+| `Version` | 版本字串，目前為 `'1.1'`。 |
 | `slots` / `plainIds` | 內部原始 Map / Set，一般插件不建議直接操作。 |
 
 ## 使用者設定
