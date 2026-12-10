@@ -1,4 +1,4 @@
-# BC_ChatScrollFreeze v1.4
+# BC_ChatScrollFreeze v1.4.2
 
 向上捲動聊天紀錄時暫停插入新訊息，提供搜尋與待顯示訊息數量。回到底部、自己發話或呼叫 `unfreeze()` 會結束預覽。
 

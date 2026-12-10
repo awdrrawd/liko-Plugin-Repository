@@ -43,9 +43,9 @@ The tool has five tabs, shown in order: `meta`, `manifest`, `external`, `sites`,
 
 ## Getting started 使用方式
 
-By default, the tool loads the three JSON files directly from `https://github.com/awdrrawd/liko-Plugin-Repository/tree/main`.
+By default, the tool loads the four repository JSON files (`meta.json`, `manifest.json`, `external.json`, `Translation-Tool/sites.json`) directly from `https://github.com/awdrrawd/liko-Plugin-Repository/tree/main`.
 
-工具預設會直接從 `https://github.com/awdrrawd/liko-Plugin-Repository/tree/main` 讀取三個 JSON 檔。
+工具預設會直接從 `https://github.com/awdrrawd/liko-Plugin-Repository/tree/main` 讀取四個儲存庫 JSON 檔（`meta.json`、`manifest.json`、`external.json`、`Translation-Tool/sites.json`）。
 
 ### Running locally instead 改為在本機執行
 
@@ -86,9 +86,9 @@ You can also specify the repository via a URL parameter:
 http://localhost:5175/JSON-Editor/index.html?repo=https://github.com/awdrrawd/liko-Plugin-Repository/tree/main
 ```
 
-You can also just double-click `index.html` directly — as long as you're online, it can still load from GitHub the same way. If network access or browser policy blocks it, use "Import JSON" to select the three files manually instead.
+You can also just double-click `index.html` directly — as long as you're online, it can still load from GitHub the same way. If network access or browser policy blocks it, use "Import JSON" to select the four files manually instead.
 
-也可以直接雙擊 `index.html`;只要能連上網路,一樣可以直接讀取 GitHub。若網路或瀏覽器政策阻擋,再使用「匯入 JSON」選取三個檔案。
+也可以直接雙擊 `index.html`;只要能連上網路,一樣可以直接讀取 GitHub。若網路或瀏覽器政策阻擋,再使用「匯入 JSON」選取四個檔案。
 
 ## Safety design 安全設計
 

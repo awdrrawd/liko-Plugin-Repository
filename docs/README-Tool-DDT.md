@@ -1,4 +1,6 @@
-# TOOL 2.3.12 與 DDT 0.4.0
+# TOOL 與 DDT
+
+> 版本以 `Plugins/main/Liko - Tool.main.user.js`、`Liko - DDT.main.user.js` 的 `@version` 為準（2026-12-10 為 TOOL 2.3.9、DDT 0.3.1）。本文件原標題寫的是 TOOL 2.3.12／DDT 0.4.0，與倉庫內實際版本不一致；文中描述的函式與分區已對照程式碼存在，但尚未逐項驗證行為。
 
 ## TOOL
 
@@ -14,7 +16,7 @@
 - 防重複判定位於 IIFE 開頭，在 `AbortController`／集合建立之前。RP 隱藏快捷鍵改為由 `initialize()` 登入後註冊；檔案末尾是唯一啟動入口。測試涵蓋重複注入不新增資源，以及卸載後可重新載入。
 
 - 編輯功能排序／顯示時，短按圓圈切換顯示，長按 400ms 後拖移排序（包含從圓圈開始拖移）。長按前移動超過 8px 取消點擊；拖移、取消手勢及遺失捕獲不切換隱藏狀態。
-- 介面提示、Craft 訊息、Undo 比較、功能說明與強調色名稱统一使用 `LANG`／`t()`；中英文鍵值與替換參數由回歸測試檢查。
+- 介面提示、Craft 訊息、Undo 比較、功能說明與強調色名稱統一使用 `LANG`／`t()`；中英文鍵值與替換參數由回歸測試檢查。
 
 - UI 建構集中為 `createPanel`（頁面堆疊／清理）、`makeFooter`（取消與排列）、`makeToolButton`／`makeButtonRow`（按鈕）及 `requestButtons`（通用選單，角色選擇也沿用）。完成時明確呼叫 `popPage`，不覆寫 DOM `remove()`。
 - 單項／批量 Craft 共用 `createCraftFields` 與 `craftForEdit`；功能開關共用 `toggleSetting` 的保存、套用、廣播與刷新流程。靜態 CSS 集中於 `injectLtStyles`，JS 僅保留位置、尺寸、層級與使用者色彩等動態值。
@@ -56,4 +58,4 @@
 
 在儲存庫根目錄執行 `node scripts/test-tool-ddt.cjs`，涵蓋快照容量與獨立性、差異摘要、匯入失敗保留、復原／重做、合併寫入，以及完整腳本的登入前停用與重載。尚未涵蓋真實 BC 繪製及觸控外觀驗證。
 
-`node scripts/test-tool-ui.cjs` 使用 Playwright 與隔離的遊戲 fixture，涵蓋主選單隱藏／恢復及兩類拖移、格子／清單共用複選、Craft 欄位保留與匯出、回滾捲動、三欄上鎖、窄螢幕側欄、非同步同步及 Player 更換。需可解析 `playwright` 套件與已安裝的 Edge；可用 `TOOL_TEST_BROWSER=chrome` 改用 Chrome。截圖輸出至系統暫存目錄；不連線遊戲伺服器。真實角色的姿勢／倒吊／其他插件組合仍需在 R132 實機驗收。
+`node scripts/test-tool-ui.cjs` 使用 Playwright 與隔離的遊戲 fixture，涵蓋主選單隱藏／恢復及兩類拖移、格子／清單共用複選、Craft 欄位保留與匯出、回滾捲動、三欄上鎖、窄螢幕側欄、非同步同步及 Player 更換。需可解析 `playwright` 套件；預設使用 Playwright 的 Chromium，可用 `TEST_BROWSER_CHANNEL`（例如 `msedge`、`chrome`；舊的 `TOOL_TEST_BROWSER` 仍可用）改用本機瀏覽器。截圖輸出至系統暫存目錄；不連線遊戲伺服器。真實角色的姿勢／倒吊／其他插件組合仍需在 R132 實機驗收。
