@@ -106,3 +106,26 @@ PCM 2.2.4 → 2.2.5 第二輪新增 `pcmWarnOnce(key, message, err)`：同一 ke
 判定為可接受（未修改）：`localStorage` 讀寫、設定與快取清理的空 catch（約 15 處）；`loadSubPlugin(...).catch(() => {})`（7 處，失敗已在內部記錄、更新狀態並通知）；`dependencies.js` 的 `.catch(() => {})`（`ensure()` 已先記錄再拋出）；`network.js` 的 `throw timeoutError`／`throw error`；`setPointerCapture` 的空 catch。
 
 新增測試：`scripts/test-pcm-load-errors.cjs`（各來源錯誤被收集、對外訊息不變、記錄含實際原因且不超過 500 字、hook 註冊不再被空 catch 吞掉；已確認在舊程式碼上會失敗）與 `scripts/test-pcm-warn-once.cjs`（去重、不同錯誤不互相吞掉、抑制次數、非 Error 拋出值、狀態表上限、`pcmLogs` 宣告順序、上列位置不再是空 catch）。現有測試不執行完整的 `loadSubPlugin`；新測試只涵蓋抽出的函式與原始碼結構。待辦見第 1 節 P6、P7。
+
+## 6. R135 掛鉤相容性檢查（2026-12-16）
+
+**依據與限制**：本倉庫沒有 R135 原始碼，因此這一節的「R135 有變動的函式」取自同生態系倉庫的每週檢查結果（LCE issue #78：BC `R135Beta2` 對照基準 `R134`，27 項函式內容雜湊改變，掛鉤的 111 個函式沒有一個消失）。雜湊改變只代表函式內容有變，**不代表簽名或行為被破壞**；下表的風險是依本倉庫程式碼讀取方式判斷，尚未在 R135 遊戲內驗證。
+
+| 函式（R135 內容有變動） | 本倉庫掛鉤位置 | 依賴的參數／資料 | 風險 | 處理 |
+| --- | --- | --- | --- | --- |
+| `InformationSheetLoad`／`Run` | CPB | 只呼叫 `next(args)` 後讀畫面 | 低 | 無需改動 |
+| `InformationSheetClick`／`Exit`（同畫面） | CPB | 原生 `next()` 被包在 `try`，`catch` 內又呼叫一次 | **中（已確認的缺陷）** | **已修（CPB 1.2.7）**：原生函式只呼叫一次，只保護插件自己的處理；新增回歸測試（舊碼會呼叫兩次） |
+| `DrawCharacter` | Tool、PCM、DDT | Tool 覆寫 `args[4]`；PCM 讀 `args[0..3]`；DDT 讀 `a[0..5]` | 中（簽名若變會用錯位置） | **已修（Tool 2.3.10）**：`args[4]` 不是布林值時不覆寫；PCM、DDT 本來就有型別／`isFinite` 保護，未改 |
+| `DrawText`／`DrawRect`／`DrawEmptyRect` | DDT、CPB、ThemeColorCheck | 位置參數（座標、顏色） | 低～中 | CPB 已檢查型別；DDT 為偵錯工具，錯位只會讓疊加層不準，不影響遊戲；**需遊戲內確認** |
+| `DrawArousalMeter` | HHA | 只決定是否呼叫 `next` | 低 | 無需改動 |
+| `ChatRoomClick`／`ChatRoomResize` | BMM、CFT、TRC、CUS、Release Maid、Tool／CHE、MPL、CUS | 只在前後插入處理 | 低 | 無需改動；**需遊戲內確認點擊與版面** |
+| `ChatRoomSyncMemberJoin`／`SyncSingle`／`SyncItem` | PCM、Tool | `data.SourceMemberNumber`、`data.Character.MemberNumber`、`data.Item.Target`、`data.Source` | 中（資料欄位若改名會靜默失效） | PCM、Tool 皆在 `try` 內且有空值檢查；**需遊戲內確認** DND／復原與 PCM 握手 |
+| `ServerInit` | PCM | 呼叫後重綁 socket 監聽 | 低 | 無需改動 |
+| `CommonDrawAppearanceBuild` | DDT | 傳入的回呼與參數順序 | 中（偵錯功能） | 掛鉤前有 `typeof` 檢查；**需遊戲內確認** |
+| `LoginLoad` | MPL | 只在 `next` 之後檢查畫面 | 低 | 無需改動 |
+| `AppearanceRun` | CDB | `next` 之後才繪製 | 低 | 無需改動；**需遊戲內確認格線與色盤選單** |
+| `DialogDraw`／`ChatRoomCharacterViewDrawOverlay` | CRA、Tool | 參數 `(C, X, Y, Zoom)` | 低 | 掛鉤在 `try` 內 |
+
+**與 R135 無關、仍待處理**：Image Cache 掛鉤的 `GLDrawBingImageToTextureInfo` 自 R133 已不存在（見 IC-1）。
+
+**新增工具**：`npm run check:bc-compat -- --bc-dir <Bondage-College 資料夾>` 會掃描本倉庫所有掛鉤目標（目前 91 個），對照 BC 原始碼回報「找不到」（失敗）與「內容／參數有變動」（提醒）。基準存放於 `docs/bc-compat-baseline.json`，首次使用請先對 R134 原始碼執行 `--update` 建立基準，再對 R135 執行比對；`--list` 只列出掛鉤目標，`--strict` 讓內容變動也回傳非 0。這是靜態雜湊比對，變動項目仍需人工對照原始碼。
