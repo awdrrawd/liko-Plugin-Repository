@@ -88,3 +88,13 @@ PCM 依 `updateId` 變化時自動彈出一次（`checkVersionUpdate`），彈�
 | `module` | `mod`（dynamic import） |
 | `script` | `scr`（`<script src>`） |
 | `eval`（或省略） | 預設 eval（fetch 文字後注入） |
+
+## BC 相容性檢查
+
+```bash
+npm run check:bc-compat -- --list                                   # 列出本倉庫掛鉤的 BC 函式
+npm run check:bc-compat -- --bc-dir <Bondage-College 資料夾> --update  # 以該版 BC 建立／更新 docs/bc-compat-baseline.json
+npm run check:bc-compat -- --bc-dir <Bondage-College 資料夾>           # 對照基準，找不到的函式會失敗
+```
+
+升級 BC 版本時，先對舊版執行一次 `--update` 建立基準，再對新版比對；「內容有變動」的項目需人工對照原始碼。細節見 [docs/maintenance-audits.md](../docs/maintenance-audits.md) 第 6 節。

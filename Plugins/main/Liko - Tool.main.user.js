@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.9
+// @version      2.3.10
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
     // 防重複載入必須先於生命週期資源、事件與初始化。
     window.Liko = window.Liko ?? {};
     if (window.Liko.LT) return;
-    const MOD_Version = "2.3.9";
+    const MOD_Version = "2.3.10";
     window.Liko.LT = MOD_Version;
 
     // 閱讀順序：生命週期 → 靜態資源／語系 → 設定 → 共用操作 → UI → 功能 → Hook → 啟動。
@@ -3527,6 +3527,9 @@
 
         safeHookFunction('DrawCharacter', 10, (args, next) => {
             if (getES().fixedZones !== 1 || !isToolDialogCharacter(args[0])) return next(args);
+            // args[4] 是 IsHeightResizeAllowed（boolean 或未傳）。R135 的 DrawCharacter 內容有變動；
+            // 若第 5 個參數已不是布林值，代表簽名被調整，不要覆寫新位置上的其他資料。
+            if (args.length > 4 && typeof args[4] !== 'boolean' && args[4] != null) return next(args);
             const drawArgs = [...args];
             drawArgs[4] = false; // Native display-only ratio=1; C.HeightRatio remains untouched.
             return next(drawArgs);

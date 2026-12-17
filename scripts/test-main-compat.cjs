@@ -57,6 +57,41 @@ function hook(name, target, context) {
         console:{error(){}},getCurrentViewingCharacter(){throw Error('plugin failure');}});
     assert.equal(await cpb([],()=>{calls++;return Promise.resolve(9);}),9);
     assert.equal(calls,1);
+    // R135: InformationSheet* 內容有變動。原生函式拋錯時，CPB 不可在 catch 內把它再執行一次。
+    for (const target of ['InformationSheetClick','InformationSheetExit']) {
+        let nativeCalls = 0, errors = 0;
+        const fn = hook('CPB', target, {CurrentScreen:'InformationSheet', console:{error(){errors++;}},
+            handleClick(){return false;}, stopInterfaceMonitoring(){}, closeUI(){}, isUIOpen:true,
+            currentViewingCharacter:{}, cpbControllingBackground:true});
+        assert.throws(() => fn([], () => { nativeCalls++; throw Error('native failed'); }), /native failed/);
+        assert.equal(nativeCalls, 1, `CPB ${target}: native runs once when it throws`);
+        // 插件自己的處理失敗：只記錄，原生仍然只執行一次。
+        nativeCalls = 0;
+        const own = hook('CPB', target, {CurrentScreen:'InformationSheet', console:{error(){errors++;}},
+            handleClick(){throw Error('plugin failed');}, stopInterfaceMonitoring(){throw Error('plugin failed');},
+            closeUI(){}, isUIOpen:false, currentViewingCharacter:{}, cpbControllingBackground:false});
+        assert.equal(own([], () => { nativeCalls++; return 'ok'; }), 'ok');
+        assert.equal(nativeCalls, 1, `CPB ${target}: native runs once when plugin code throws`);
+        assert.ok(errors >= 1, `CPB ${target}: plugin failure is logged`);
+    }
+    // R135: Tool 的 DrawCharacter 只在第 5 個參數仍是布林值（或未傳）時覆寫它。
+    {
+        const src = read('Tool');
+        const start = src.indexOf("safeHookFunction('DrawCharacter'");
+        assert.ok(start > 0, 'Tool: DrawCharacter hook');
+        const end = src.indexOf('\n        });', start);
+        let callback;
+        const ctx = {safeHookFunction(n, p, fn){callback = fn;}, getES(){return {fixedZones:1};}, isToolDialogCharacter(){return true;}};
+        vm.runInNewContext(src.slice(start, end) + '\n        });', ctx);
+        let seen;
+        callback([{}, 1, 2, 3, true], a => { seen = a; });
+        assert.equal(seen[4], false, 'boolean slot is overridden');
+        callback([{}, 1, 2, 3], a => { seen = a; });
+        assert.equal(seen[4], false, 'missing slot is overridden');
+        const options = {Foo: 1};
+        callback([{}, 1, 2, 3, options], a => { seen = a; });
+        assert.equal(seen[4], options, 'non-boolean slot is left untouched');
+    }
     const cdb=read('CDB');
     assert.doesNotMatch(cdb,/CharacterSetActivePose/);
     assert.match(cdb,/PoseSetActive\(target, pose.name\)/);

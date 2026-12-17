@@ -3,7 +3,7 @@
 // @name:zh      Liko的自定義個人資料頁面背景
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.2.6
+// @version      1.2.7
 // @description  自定義個人資料頁面背景 | Custom Profile Background
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -18,7 +18,7 @@
 (function() {
     window.Liko = window.Liko ?? {};
     if (window.Liko.CPB) return;
-    const MOD_VER = "1.2.6";
+    const MOD_VER = "1.2.7";
     window.Liko.CPB = MOD_VER;
 
     const EN = {
@@ -786,18 +786,20 @@
         });
 
         modApi.hookFunction("InformationSheetClick", 10, (args, next) => {
+            // 只保護插件自己的處理；原生 next() 必須在 try 之外，
+            // 否則原生拋錯時 catch 會把原生點擊再執行一次。
+            let handled = false;
             try {
-                if (handleClick()) {
-                    return;
-                }
-                return next(args);
+                handled = handleClick();
             } catch (e) {
                 console.error("🐈‍⬛ [CPB] ❌ InformationSheetClick 處理失敗:", e);
-                return next(args);
             }
+            if (handled) return;
+            return next(args);
         });
 
         modApi.hookFunction("InformationSheetExit", 5, (args, next) => {
+            // 同上：清理失敗只記錄，原生 Exit 只呼叫一次。
             try {
                 stopInterfaceMonitoring();
                 currentViewingCharacter = null;
@@ -806,11 +808,10 @@
                 if (isUIOpen) {
                     closeUI();
                 }
-                return next(args);
             } catch (e) {
                 console.error("🐈‍⬛ [CPB] ❌ InformationSheetExit 處理失敗:", e);
-                return next(args);
             }
+            return next(args);
         });
     }
     function waitForLogin() {
