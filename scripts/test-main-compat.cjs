@@ -90,7 +90,13 @@ function hook(name, target, context) {
         assert.equal(seen[4], false, 'missing slot is overridden');
         const options = {Foo: 1};
         callback([{}, 1, 2, 3, options], a => { seen = a; });
-        assert.equal(seen[4], options, 'non-boolean slot is left untouched');
+        assert.notEqual(seen[4], options, 'options object is cloned');
+        assert.deepEqual(
+            { ...seen[4] },
+            { Foo: 1, respectHeightRatio: false },
+            'respectHeightRatio is disabled while preserving existing options'
+        );
+        assert.equal(options.respectHeightRatio, undefined, 'original options remain unchanged');
     }
     const cdb=read('CDB');
     assert.doesNotMatch(cdb,/CharacterSetActivePose/);
