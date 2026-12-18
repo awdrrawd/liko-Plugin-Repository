@@ -3,7 +3,7 @@
 // @name:zh      Liko的插件管理器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.2.5
+// @version      2.2.6
 // @description  Liko的插件集合管理器 | Liko - Plugin Collection Manager
 // @author       Liko
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -19,7 +19,7 @@
 // AUTO-GENERATED from src/pcm/classic-entry.js by scripts/build-pcm.mjs. Do not edit directly.
 (() => {
   // src/pcm/release.js
-  var PCM_VERSION = "2.2.5";
+  var PCM_VERSION = "2.2.6";
 
   // src/pcm/config.js
   var NETWORK_TIMEOUT_MS = 3e4;
@@ -919,7 +919,11 @@
           }
         };
         sh("DrawCharacter", 5, (args, next) => {
-          const [c, x, y, zoom] = args, result = next(args);
+          const [c, x, y, zoom, options, legacyCanvas] = args, result = next(args);
+          const opt = options != null && typeof options === "object" ? options : null;
+          const destCanvas = opt ? opt.destCanvas : legacyCanvas;
+          if (destCanvas != null && destCanvas !== MainCanvas) return result;
+          if (opt && opt.drawAvatar === false) return result;
           if (c?.PCM && c.MemberNumber !== void 0) {
             characterDrawPositions.set(c.MemberNumber, { x, y, zoom });
             drawPCMBadge(c, x, y, zoom);

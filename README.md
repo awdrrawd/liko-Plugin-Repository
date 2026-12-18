@@ -4,7 +4,7 @@
 
 # Plugin Collection Manager（PCM）
 
-[![PCM](https://img.shields.io/badge/PCM-v2.2.5-9F7AEA?style=for-the-badge)](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
+[![PCM](https://img.shields.io/badge/PCM-v2.2.6-9F7AEA?style=for-the-badge)](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
 [![License](https://img.shields.io/badge/License-MIT-C084FC?style=for-the-badge)](LICENSE)
 
 集中安裝、啟用與管理 Bondage Club 插件。建議優先使用 PCM；也保留書籤、控制台及單獨安裝方式。
@@ -59,10 +59,10 @@ import(`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=$
 | 🌸 **繁戀如花 ─繽紛─**<br><sub>Abundantia Florum ─Chromatica─</sub><br>`Liko-AFC` | 更多戀人，如百花盛放的愛情篇章，並搭載可延展的戀人鎖機制。 | 持續更新 | [安裝](https://awdrrawd.github.io/BC-AFC/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-AFC) |
 | 👥 **Liko的好友與房間管理**<br><sub>Friends and ChatRoom Manager</sub><br>`Liko-FCM` | 更好的好友管理與房間管理功能<br><sub>提供個人資料的保存、查詢，房間名單的管理</sub> | 持續更新 | [安裝](https://awdrrawd.github.io/BC-FCM/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-FCM) |
 | 🌀 **催眠奴隸俱樂部**<br><sub>Hypnotic Slave Club</sub><br>`Liko-HSC` | 提供多樣催眠效果，增強催眠的沉浸度 | 持續更新 | [安裝](https://awdrrawd.github.io/BC-HSC/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-HSC) |
-| 📖 **Liko的聊天室書記官**<br><sub>Liko's Chat History Exporter</sub><br>`Liko-CHE` | 聊天室信息轉HTML，並且提供最多7天的信息救援(需要手動啟用緩存功能)<br><sub>包含完整的聊天記錄、時間戳和角色信息，可以搭配Neocities等網站上傳分享</sub> | v2.7.5 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CHE.main.user.js) |
+| 📖 **Liko的聊天室書記官**<br><sub>Liko's Chat History Exporter</sub><br>`Liko-CHE` | 聊天室信息轉HTML，並且提供最多7天的信息救援(需要手動啟用緩存功能)<br><sub>包含完整的聊天記錄、時間戳和角色信息，可以搭配Neocities等網站上傳分享</sub> | v2.7.6 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CHE.main.user.js) |
 | 🖼️ **Liko的圖片上傳器**<br><sub>Liko's Image Uploader</sub><br>`Liko-Image_Uploader` | 拖曳上傳圖片並分享到聊天室<br><sub>圖片上傳失敗時，可以使用/IMG或/IMG HELP查閱說明</sub> | v1.6.4 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Image%20Uploader.main.user.js) |
 | 🌐 **Liko的自動翻譯**<br><sub>Liko's Messages Auto Translator</sub><br>`Liko-MAT` | 自動翻譯(使用Google api) | v1.8.3 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20MAT.main.user.js) |
-| 🧰 **Liko的工具包**<br><sub>Liko's Tool Kit</sub><br>`Liko-Tool` | 有許多小功能合集的工具包，但也有點不穩定<br><sub>詳細使用說明請輸入/LT或/LT help查詢</sub> | v2.3.10 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Tool.main.user.js) |
+| 🧰 **Liko的工具包**<br><sub>Liko's Tool Kit</sub><br>`Liko-Tool` | 有許多小功能合集的工具包，但也有點不穩定<br><sub>詳細使用說明請輸入/LT或/LT help查詢</sub> | v2.3.11 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Tool.main.user.js) |
 | 🎬 **Liko的自動創建影片**<br><sub>Liko's Automatically create video.</sub><br>`Liko-ACV` | Liko的自動創建影片 | v1.5.5 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20ACV.main.user.js) |
 | 😀 **文字表情**<br><sub>Kaomoji</sub><br>`Liko-Kaomoji` | 文字表情快捷面板，並提供自訂、常用快捷分類 | v1.2.2 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Kaomoji.main.user.js) |
 | 🗺️ **Liko的地圖房迷你地圖**<br><sub>Liko's Bondage Map Minimap</sub><br>`Liko-BMM` | BC 地圖房迷你地圖 | v2.0.4 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20BMM.main.user.js) |
@@ -80,7 +80,7 @@ import(`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=$
 | 🪪 **Liko的自定義個人資料頁面背景**<br><sub>Liko's Custom Profile Background</sub><br>`Liko-CPB` | 自定義個人資料頁面背景並分享給他人 | v1.2.7 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20CPB.main.user.js) |
 | 💬 **Liko的對話變按鈕**<br><sub>Liko's Chat Text to Button</sub><br>`Liko-Chat_TtoB` | 聊天室信息轉按鈕，現在還多了傳送門功能!<br><sub>使用/指令、!!說話、#房名#都會變成可以點擊的按鈕，#房名#提供傳送功能</sub> | v1.1.2 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Chat%20TtoB.main.user.js) |
 | 📔 **BC翻譯補丁**<br><sub>BC-translation-patch</sub><br>`Liko-BTP` | 中文的翻譯補丁，補充上遺漏翻譯 | v0.1.0 | [安裝](https://awdrrawd.github.io/BC-translation-patch/bc-translation-patch.js) · [專案網站](https://github.com/awdrrawd/BC-translation-patch) |
-| 🖌️ **繪圖檢測工具**<br><sub>Draw Detection Tool</sub><br>`Liko-DDT` | 偵測 canvas & DOM 物件的屬性，支持染色與位移，並支持繪製物件功能 | v0.3.1 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20DDT.main.user.js) |
+| 🖌️ **繪圖檢測工具**<br><sub>Draw Detection Tool</sub><br>`Liko-DDT` | 偵測 canvas & DOM 物件的屬性，支持染色與位移，並支持繪製物件功能 | v0.3.2 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20DDT.main.user.js) |
 | 🧹 **Liko的解綁女僕**<br><sub>Liko's Release Maid</sub><br>`Liko-Release_Maid` | 自動解綁女僕，不過有點天然，會在意外時觸發!<br><sub>請評估自己需求，避免降低遊戲樂趣</sub> | v1.2-2 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Release%20Maid.main.user.js) |
 | 📱 **聊天室左右介面交換**<br><sub>Chatroom UI Swap</sub><br>`Liko-CUS` | 聊天室左右介面交換：左側聊天訊息、右側人物。手動開關。 | v0.1 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko-CUS.main.user.js) |
 | 🧪 **程式碼沙盒**<br><sub>Code Sandbox</sub><br>`Liko-LCS` | 在全域作用域執行測試碼，精準追蹤並還原「這個沙盒自己造成」的副作用；支援多重沙盒、可收合、可切純控制台模式 | v1.0 | [安裝](https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20LCS.main.user.js) |
