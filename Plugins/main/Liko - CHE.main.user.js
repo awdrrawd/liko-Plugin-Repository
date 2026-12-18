@@ -3,7 +3,7 @@
 // @name:zh      Liko的聊天室書記官
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      2.7.5
+// @version      2.7.6
 // @description  聊天室紀錄匯出 | Chat History Export
 // @author       莉柯莉絲(likolisu)
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -17,7 +17,7 @@
 // ==/UserScript==
 (function() {
     window.Liko = window.Liko ?? {};
-    const MOD_VER = "2.7.5";
+    const MOD_VER = "2.7.6";
     if (window.Liko.CHE) return;
     window.Liko.CHE = MOD_VER;
 
@@ -1488,6 +1488,10 @@ body.del-mode #toggleDelMode { background:rgba(231,76,60,0.35); color:#fff; }
     // UI 樣式：單一 <style>，用 class 與 :hover，不再逐元素 style.cssText / onmouseover。
     // =====================================================================
     const CHE_CSS = `
+/* R135 起 html 的字級改為 min(4dvh,2dvw)（約等於畫布 40 單位），不再是瀏覽器預設 16px。
+   CHE 的介面是畫布外的獨立 DOM，沒指定字級的文字（彈窗、h3/h4、日期選項、導覽卡）會繼承到放大後的字級，
+   所以在每個根節點固定基準字級；個別元素原本就有 px 字級，行為不變。 */
+.che-toast,.che-overlay,.che-onb,#chatlogger-container{font-size:16px}
 .che-toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:100000;background:rgba(30,30,30,.95);color:#fff;padding:8px 14px;border-radius:8px;border-left:4px solid #ffa500;font-size:14px;max-width:80vw;box-shadow:0 6px 20px rgba(0,0,0,.4);pointer-events:none}
 .che-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:center;z-index:2000}
 .che-overlay.blur{background:rgba(0,0,0,.8);backdrop-filter:blur(5px)}
