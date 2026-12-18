@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.10
+// @version      2.3.11
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -3527,11 +3527,10 @@
 
         safeHookFunction('DrawCharacter', 10, (args, next) => {
             if (getES().fixedZones !== 1 || !isToolDialogCharacter(args[0])) return next(args);
-            // args[4] 是 IsHeightResizeAllowed（boolean 或未傳）。R135 的 DrawCharacter 內容有變動；
-            // 若第 5 個參數已不是布林值，代表簽名被調整，不要覆寫新位置上的其他資料。
-            if (args.length > 4 && typeof args[4] !== 'boolean' && args[4] != null) return next(args);
             const drawArgs = [...args];
-            drawArgs[4] = false; // Native display-only ratio=1; C.HeightRatio remains untouched.
+            const options = args[4];
+            if (options != null && typeof options === 'object') drawArgs[4] = { ...options, respectHeightRatio: false };
+            else drawArgs[4] = false; // 舊簽名：IsHeightResizeAllowed=false
             return next(drawArgs);
         });
 
@@ -3576,7 +3575,8 @@
             } finally { _dndInSync = false; }
             return result;
         });
-        safeHookFunction("ChatRoomSyncSingle", -10, (args, next) => {
+        // R135：ChatRoomSyncSingle() 已清空，兩個伺服器事件都改走 ChatRoomSyncCharacter()（資料格式相同）
+        safeHookFunction("ChatRoomSyncCharacter", -10, (args, next) => {
             _dndInSync = true;
             let result;
             try {

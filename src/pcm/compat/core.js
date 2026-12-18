@@ -212,7 +212,12 @@ export function startPCM() {
         if (!modApi || typeof modApi.hookFunction !== 'function') return;
         const sh = (fn, pri, cb) => { try { modApi.hookFunction(fn, pri, cb); } catch(e) { console.warn(`🐈‍⬛ [PCM] ⚠️ Hook ${fn} 註冊失敗:`, e); } };
         sh('DrawCharacter', 5, (args, next) => {
-            const [c, x, y, zoom] = args, result = next(args);
+            const [c, x, y, zoom, options, legacyCanvas] = args, result = next(args);
+            // R135：離屏畫布（角色資料頁、衣櫃預覽）與 drawAvatar:false 的補畫輪次不是聊天室位置
+            const opt = options != null && typeof options === 'object' ? options : null;
+            const destCanvas = opt ? opt.destCanvas : legacyCanvas;
+            if (destCanvas != null && destCanvas !== MainCanvas) return result;
+            if (opt && opt.drawAvatar === false) return result;
             if (c?.PCM && c.MemberNumber !== undefined) { characterDrawPositions.set(c.MemberNumber, { x, y, zoom }); drawPCMBadge(c, x, y, zoom); }
             return result;
         });

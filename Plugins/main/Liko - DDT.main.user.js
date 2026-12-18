@@ -3,7 +3,7 @@
 // @name:zh        繪圖檢測工具
 // @namespace      https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL     https://github.com/awdrrawd/liko-Plugin-Repository
-// @version        0.3.1
+// @version        0.3.2
 // @description    Detects canvas/DOM properties (Ruler), draws editable overlay objects (Pen), and exports/imports layouts (Setting).
 // @description:zh 偵測 canvas & DOM 物件的屬性、疊加可編輯繪圖物件、匯出/匯入版面座標
 // @author         likolisu
@@ -93,7 +93,7 @@ let disposed = false;
     if (window.Liko.DDT) return;
 
 	const MOD_NAME = "DDT";
-	const MOD_VERSION = "0.3.1";
+	const MOD_VERSION = "0.3.2";
 	window.Liko.DDT = MOD_VERSION; // 佔位，避免重複載入；initialize 尾端會換成完整控制台 API
 	const UI_Z = 2147483000;
 
@@ -578,8 +578,8 @@ let disposed = false;
 			(a) => ({ rect: [a[0], a[1], a[2], a[3]], label: a[4], checked: a[5] }));
 
 		// --- 幾何類 ---
-		hookRecord("DrawRect", (a) => ({ rect: [a[0], a[1], a[2], a[3]], color: a[4] }));
-		hookRecord("DrawEmptyRect", (a) => ({ rect: [a[0], a[1], a[2], a[3]], color: a[4] }));
+		hookRecord("DrawRect", (a) => (isMain(a[5]) ? { rect: [a[0], a[1], a[2], a[3]], color: a[4] } : null));
+		hookRecord("DrawEmptyRect", (a) => (isMain(a[6]) ? { rect: [a[0], a[1], a[2], a[3]], color: a[4] } : null));
 		hookRecord("DrawProgressBar", (a) => ({ rect: [a[0], a[1], a[2], a[3]], value: a[4], color: a[5] }));
 
 		hookRecord("DrawCircle", (a) => {
@@ -588,7 +588,7 @@ let disposed = false;
 		});
 
 		// --- 文字類 ---
-		hookRecord("DrawText", (a) => ({ rect: textRect(a[0], a[1], a[2]), label: a[0], color: a[3] }));
+		hookRecord("DrawText", (a) => (isMain(a[5]) ? { rect: textRect(a[0], a[1], a[2]), label: a[0], color: a[3] } : null));
 		hookRecord("DrawTextFit", (a) => ({ rect: textRect(a[0], a[1], a[2], a[3]), label: a[0], color: a[4] }));
 		hookRecord("DrawTextWrap", (a) => ({ rect: [a[1], a[2], a[3], a[4]], label: a[0], color: a[5] }));
 
@@ -631,8 +631,11 @@ let disposed = false;
 		// --- 角色 ---
 		hookRecord("DrawCharacter", (a) => {
 			const C = a[0];
-			if (!C || !isMain(a[5])) return null;
-			const heightRatio = (a[4] == null || a[4] === true) ? (C.HeightRatio ?? 1) : 1;
+			const opt = a[4] != null && typeof a[4] === "object" ? a[4] : null;
+			if (!C || !isMain(opt ? opt.destCanvas : a[5])) return null;
+			if (opt && opt.drawAvatar === false) return null; // 只補畫名稱/氣泡/覺醒條
+			const respectHeightRatio = opt ? opt.respectHeightRatio : a[4];
+			const heightRatio = (respectHeightRatio == null || respectHeightRatio === true) ? (C.HeightRatio ?? 1) : 1;
 			return {
 				rect: [a[1], a[2], 500 * heightRatio * a[3], 1000 * a[3]],
 				isCharacter: true,
