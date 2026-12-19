@@ -18,6 +18,6 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "playwright": "1.65.2"
+    "playwright": "1.66.0"
   }
 }
