@@ -3,12 +3,11 @@
 // @name:zh      Liko對朋友的惡作劇
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.0
+// @version      1.0.1
 // @description  Likolisu's prank on her friends
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
-// @require      https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @grant        none
 // @run-at       document-end
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Liko-Prank.user.js

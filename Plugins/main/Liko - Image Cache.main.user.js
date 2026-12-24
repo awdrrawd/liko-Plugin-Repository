@@ -3,13 +3,12 @@
 // @name:zh        Liko - 圖片快取
 // @namespace      https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL     https://github.com/awdrrawd/liko-Plugin-Repository
-// @version        0.1.1
+// @version        0.1.2
 // @description    Persistent, size-limited image cache for Bondage Club and custom assets.
 // @description:zh 為 Bondage Club 與自訂資產提供有容量上限的持久圖片快取。
 // @author         Likolisu
 // @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @grant          none
-// @require        https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @require        https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/expand/BC_ChatRoomButtons.js
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @run-at         document-start
@@ -21,7 +20,7 @@
     window.Liko = window.Liko ?? {};
     if (window.Liko.ImageCache) return;
 
-    const VERSION = "0.1.1";
+    const VERSION = "0.1.2";
     const TAG = "🐈‍⬛ [ImageCache]";
     const CACHE_NAME = "liko-image-cache-v1";
     const DB_NAME = "liko-image-cache-meta";

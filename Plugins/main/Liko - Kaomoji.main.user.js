@@ -3,13 +3,12 @@
 // @name:zh      Liko的文字表情
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      1.2.2
+// @version      1.2.3
 // @description  Bondage Club - 文字表情快捷面板：点击颜文字自动插入聊天输入框，支持收藏/常用/自定义分组/拖动排序
 // @author       Likolisu & TAO
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
-// @require      https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Kaomoji.main.user.js
 // @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20Kaomoji.main.user.js
 // @run-at       document-end
@@ -64,7 +63,7 @@
         // Destroy() 内部会把 window.Liko.Kaomoji 重置为 {}，这里保险起见再确认一次，
         window.Liko.Kaomoji = window.Liko.Kaomoji ?? {};
         if (window.Liko.Kaomoji.version) return;
-        const MOD_VER = "1.2.2";
+        const MOD_VER = "1.2.3";
         window.Liko.Kaomoji.version = MOD_VER;
 
         /* ── 常量 ──────────────────────────────────────────────────────────── */

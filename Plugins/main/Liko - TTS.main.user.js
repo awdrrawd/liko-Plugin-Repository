@@ -1,13 +1,16 @@
 // ==UserScript==
 // @name         Liko - TTS
 // @namespace    https://github.com/awdrrawd
-// @version      0.6.3
+// @version      0.6.4
 // @description  Free multilingual text-to-speech for Bondage Club
 // @author       Liko
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @grant        none
-// @require      https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/expand/bcmodsdk.js
 // @run-at       document-start
+// @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
+// @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
+// @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20TTS.main.user.js
+// @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20TTS.main.user.js
 // ==/UserScript==
 
 (() => {
@@ -15,7 +18,7 @@
 
     const W = window;
     const MOD_NAME = "Liko - TTS";
-    const MOD_VERSION = "0.6.3";
+    const MOD_VERSION = "0.6.4";
     const SETTINGS_ID = "Liko_TTS_Settings";
     const STORAGE_KEY = "LikoTTS";
     const BUTTON_ID = "lk-tts-trigger-btn";

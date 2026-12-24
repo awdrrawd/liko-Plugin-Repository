@@ -3,6 +3,13 @@
   "defaultSite": "fcm",
   "sites": [
     {
+      "id": "pcm",
+      "name": "PCM Translation",
+      "url": "https://github.com/awdrrawd/liko-Plugin-Repository/tree/main/src/pcm/i18n",
+      "enabled": true,
+      "order": 5
+    },
+    {
       "id": "fcm",
       "name": "FCM Translation",
       "url": "https://github.com/awdrrawd/BC-FCM/tree/main/Translation",

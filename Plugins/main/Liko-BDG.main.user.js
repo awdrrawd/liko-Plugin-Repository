@@ -3,12 +3,11 @@
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
 // @author       Likolisu
-// @version      0.3.0
+// @version      0.3.1
 // @description  在 BC 聊天室畫布上疊加繪圖層，透過 Hidden 訊息即時同步筆劃給房間內其他人
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
-// @require      https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko-BDG.main.user.js
 // @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko-BDG.main.user.js
 // ==/UserScript==
@@ -16,7 +15,7 @@
 (function () {
     window.Liko = window.Liko ?? {};
     if (window.Liko.BDG) return;
-    const MOD_VER = "0.3.0";
+    const MOD_VER = "0.3.1";
     window.Liko.BDG = MOD_VER;
 
 	// ============================================================

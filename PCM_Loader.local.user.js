@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         本地測試 - PCM 載入器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      0.6.2
+// @version      0.6.3
 // @description  本地測試載入器：載入本機建置的模組版 PCM
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
 // @author       Likolisu
@@ -10,6 +10,9 @@
 // @grant        none
 // @icon         https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/main/Images/PCM_ICON.png
 // @run-at       document-end
+// @homepageURL    https://github.com/awdrrawd/liko-Plugin-Repository
+// @updateURL      https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.local.user.js
+// @downloadURL    https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.local.user.js
 // ==/UserScript==
 
 // AUTO-GENERATED from src/pcm/loader/loader-local-entry.js by scripts/build-pcm.mjs. Do not edit directly.

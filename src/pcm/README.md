@@ -33,8 +33,8 @@ src/pcm/
     network.js          streamed downloads with timeouts
     download-queue.js   three-request FIFO limit
   i18n/
-    PCM-i18n.js         the only PCM dictionary, English and all translations
-    index.js            registration and fallback without the translation engine
+    PCM-i18n.<LANG>.json  one dictionary per language (BC_i18n standard format)
+    index.js            assembles the languages, registration and engine-less fallback
 ```
 
 Place new files by responsibility; only `entry.js` and files shared across folders

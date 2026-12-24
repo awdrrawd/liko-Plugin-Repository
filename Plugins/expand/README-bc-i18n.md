@@ -193,7 +193,7 @@ L10N.send('AFC', 'propose', myName, targetName);
 
 新專案使用 (C) JSON。以下 (A)、(B) JS 格式只供既有 Plugin Repository 單檔插件相容，不作為 AFC / FCM / LCE 新字庫的範本。
 
-**(A) 單一合併 JS**（`XXX-i18n.js`，自註冊；本倉庫 PCM/MAT/MPL/Prank 用此法）
+**(A) 單一合併 JS**（`XXX-i18n.js`，自註冊；本倉庫 MAT/MPL/Prank 用此法；PCM 已改用 (C)）
 
 ```js
 (function () {

@@ -2,14 +2,13 @@
 // @name         Hotfix - Hidden Arousal
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      0.4
+// @version      0.4.1
 // @description  Hides arousal meter AND any mod-added HUD attached to DrawArousalMeter (e.g. MPA) in Appearance, InformationSheet, ChatRoom+CurrentCharacter
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @run-at       document-end
-// @require      https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HHA.user.js
 // @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HHA.user.js
 // ==/UserScript==
@@ -17,7 +16,7 @@
     window.Liko = window.Liko ?? {};
     if (window.Liko.HHA) return;
 
-    const MOD_VERSION = '0.4';
+    const MOD_VERSION = '0.4.1';
     const REGISTRY_KEY = '__hotfix_HiddenArousal';
     window.Liko.HHA = MOD_VERSION;
 

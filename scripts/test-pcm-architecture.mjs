@@ -6,8 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import vm from 'node:vm';
 import {Lifecycle} from '../src/pcm/core/lifecycle.js';
-import {PCM_STRINGS} from '../src/pcm/i18n/PCM-i18n.js';
-import {registerPCMTranslations, translatePCM} from '../src/pcm/i18n/index.js';
+import {PCM_STRINGS, registerPCMTranslations, translatePCM} from '../src/pcm/i18n/index.js';
 import {normalizeManifest} from '../src/pcm/plugins/manifest.js';
 import {repositoryFile, withLocalVersion} from './lib/plugin-versions.mjs';
 import * as release from '../src/pcm/release.js';
@@ -93,12 +92,23 @@ test('catalog and runtime share validation rules and generated versions match lo
   }
 });
 
+test('every PCM language file has the same non-empty keys', async () => {
+  const load = async code => JSON.parse(await readFile(new URL(`../src/pcm/i18n/PCM-i18n.${code}.json`, import.meta.url), 'utf8'));
+  const keys = Object.keys(await load('EN')).sort();
+  for (const code of ['TW', 'CN', 'DE', 'FR', 'RU', 'UA']) {
+    const table = await load(code);
+    assert.deepEqual(Object.keys(table).sort(), keys, code);
+    assert(Object.values(table).every(value => typeof value === 'string' && value.trim()), code);
+  }
+});
+
 test('the release bundle holds the production core and its one dictionary', async () => {
   const result = await build({entryPoints: ['src/pcm/entry.js'], bundle: true, write: false,
     metafile: true, format: 'esm', target: ['es2022']});
   const files = Object.keys(result.metafile.inputs);
   for (const path of ['core/core.js', 'core/dependencies.js', 'core/lifecycle.js', 'plugins/manifest.js', 'plugins/sources.js',
-    'ui/badge.js', 'ui/scroll.js', 'ui/styles.js', 'i18n/PCM-i18n.js']) {
+    'ui/badge.js', 'ui/scroll.js', 'ui/styles.js', 'i18n/index.js',
+    ...['EN', 'TW', 'CN', 'DE', 'FR', 'RU', 'UA'].map(code => `i18n/PCM-i18n.${code}.json`)]) {
     assert(files.includes(`src/pcm/${path}`));
   }
   assert(files.includes('Plugins/expand/BC_i18n.js'), 'the canonical engine is bundled directly');
@@ -117,14 +127,31 @@ test('userscript metadata and generated README use the canonical release version
   assert(readme.includes(`PCM-v${release.PCM_VERSION}-`));
 });
 
-test('Translation Studio reads the sole ESM dictionary and still reads deployed plugin dictionaries', async () => {
+test('Translation Studio follows the BC_i18n file format', async () => {
   const html = await readFile(new URL('../Translation-Tool/index.html', import.meta.url), 'utf8');
   const parser = html.slice(html.indexOf('    function parseTranslationFile('), html.indexOf('    function getLanguages('));
   const context = vm.createContext({state: {namespace: 'test'}});
   vm.runInContext(parser, context);
-  const pcm = context.parseTranslationFile('PCM-i18n.js', await readFile(new URL('../src/pcm/i18n/PCM-i18n.js', import.meta.url), 'utf8'));
+  const parsed = [];
+  for (const code of ['EN', 'TW', 'CN', 'DE', 'FR', 'RU', 'UA']) {
+    const name = `PCM-i18n.${code}.json`;
+    parsed.push(context.parseTranslationFile(name, await readFile(new URL(`../src/pcm/i18n/${name}`, import.meta.url), 'utf8')));
+  }
+  const pcm = context.mergeDictionaries(parsed);
   assert.equal(pcm.namespace, 'PCM');
-  assert.equal(JSON.stringify(pcm.entries), JSON.stringify(PCM_STRINGS));
+  assert.deepEqual(JSON.parse(JSON.stringify(pcm.data)), PCM_STRINGS);
+
+  assert.equal(context.languageFromName('FCM-i18n.JP.json'), 'JA');
+  assert.equal(context.languageFromName('MAT-i18n.th.json'), 'TH');
+  assert.throws(() => context.parseTranslationFile('X-i18n.EN.json', '{"a":{"EN":"b"}}'));
+  const two = context.mergeDictionaries([
+    context.parseTranslationFile('A-i18n.EN.json', '{"k":"a"}'),
+    context.parseTranslationFile('B-i18n.EN.json', '{"k":"b","empty":""}'),
+  ]);
+  assert.deepEqual(Object.keys(two.data), ['A/k', 'B/k', 'B/empty']);
+  const files = context.exportFiles(two.data, two.namespace, 'EN');
+  assert.deepEqual(JSON.parse(JSON.stringify(files)), {'A-i18n.EN.json': {k: 'a'}, 'B-i18n.EN.json': {k: 'b'}});
+
   const existing = context.parseTranslationFile('DDT-i18n.js', await readFile(new URL('../Plugins/Translation/DDT-i18n.js', import.meta.url), 'utf8'));
   assert.equal(existing.namespace, 'DDT');
   assert(Object.keys(existing.entries).length > 0);
