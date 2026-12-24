@@ -20,7 +20,7 @@
 | T6 | 低 | try 範圍過大：Kaomoji（約 1500 行）、TRC、MAT、Release Maid、Region switch、CPB。建議拆成各步驟分別記錄。 | main try/catch |
 | T8 | 低 | 新增靜態防呆測試：偵測 `hookFunction` 外包空 catch、catch 內 `console.*` 只傳 `e.message`。需先決定是否引入 AST 解析器；正則易誤判。 | main try/catch |
 | T9 | 低 | Hotfix、expand、Temp 內的插件未納入 try/catch 檢查。 | main try/catch |
-| P6 | 低 | PCM `experimental/` 目錄與瀏覽器測試未納入檢查。 | PCM try/catch |
+| P6 | 低 | PCM 瀏覽器測試未納入檢查。（`experimental/` 已刪除） | PCM try/catch |
 | P7 | 低 | PCM 設定與快取寫入（`saveUiSettings`、`saveCustomPlugins`、`saveFusamPluginSettings`、`setCachedJSON`）的空 catch 仍保留：額度滿或隱私模式下寫入失敗，使用者的變更不會保存也沒有提示。另外損毀設定改用預設值後，之後的儲存可能覆寫原內容，未加備份或還原。 | PCM try/catch |
 | V-1 | — | 遊戲內驗證：慢速連線進房、手機版搜尋頁、人物資料頁、多插件同時載入、圖片快取命中、聊天按鈕與提示框、插件卸載重載、HCR 備份恢復。 | 全部 |
 
@@ -80,7 +80,7 @@ HCR 後續另修正：舊備份復活、同步失敗回復、字串容器保留�
 
 ## 5. PCM try/catch 錯誤可見性檢查（2026-12-08）
 
-範圍：`src/pcm/`（主要邏輯在 `compat/core.js`）。`Plugins/main/Liko - Plugin Collection Manager.main.user.js` 與 `dist/pcm/PCM.js` 是建置產物，不直接修改。方法與限制同第 4 節。
+範圍：`src/pcm/`（主要邏輯在 `compat/core.js`）。`dist/pcm/PCM.js` 是建置產物，不直接修改。方法與限制同第 4 節。
 
 修改前：68 個 `try/catch`（空 catch 30、只回傳預設值 10、只記錄 13、重新拋出 5）、15 個 Promise `.catch()`（空處理 9）。
 

@@ -39,98 +39,49 @@ function fixture(t) {
       throw error;
     });
   };
-  const options = {global, download: async () => ({text: code}), executeModule: execute, executeClassic: execute};
-  const seedCache = (format = 'module', text = code) => {
-    const value = JSON.stringify({schema: 1, format, code: text, time: 123, version: 'old'});
-    storage.set('pcm_main_cache', value);
-    return value;
-  };
-  return {global, storage, executed, execute, options, seedCache};
+  const options = {global, download: async () => ({text: code}), executeModule: execute};
+  return {global, storage, executed, execute, options};
 }
 
-test('waits for asynchronous readiness and caches the exact successfully executed module', async t => {
+test('waits for asynchronous readiness and never stores PCM source', async t => {
   const f = fixture(t), gate = deferred();
   const pending = startLoader({...f.options, executeModule: text => f.execute(text, gate.promise)});
   await flush();
   assert.equal(f.global.Liko.PCM, undefined);
-  assert.equal(f.storage.size, 0);
   gate.resolve();
   assert.equal((await pending).format, 'module');
-  const saved = JSON.parse(f.storage.get('pcm_main_cache'));
-  assert.equal(saved.format, 'module');
-  assert.equal(saved.code, f.executed[0]);
-  assert.equal(saved.version, f.global.Liko.PCM);
+  assert.equal(f.storage.size, 0);
 });
 
-test('async startup failure tries another source without replacing the good cache early', async t => {
+test('async startup failure tries the next source', async t => {
   const f = fixture(t), failed = deferred(), recovery = deferred();
-  const old = f.seedCache();
   let executions = 0;
   const pending = startLoader({...f.options, executeModule: text => {
     f.execute(text, ++executions === 1 ? failed.promise : recovery.promise);
   }});
   await flush(); failed.reject(new Error('SDK initialization failed')); await flush();
   assert.equal(executions, 2);
-  assert.equal(f.storage.get('pcm_main_cache'), old);
   recovery.resolve();
   assert.match((await pending).url, /raw\.githubusercontent/);
 });
 
-test('failed module sources fall back to classic and wait for its readiness', async t => {
-  const f = fixture(t), gate = deferred();
-  let attempts = 0;
-  const pending = startLoader({...f.options,
-    executeModule: async () => { attempts++; throw new SyntaxError('bad module'); },
-    executeClassic: text => f.execute(text, gate.promise),
-  });
-  await flush();
-  assert.equal(attempts, 3);
-  assert.equal(f.storage.size, 0);
-  gate.resolve();
-  assert.equal((await pending).format, 'classic');
-  assert.equal(JSON.parse(f.storage.get('pcm_main_cache')).format, 'classic');
-});
-
-test('normal module success supplies cache rescue on the next all-offline startup', async t => {
+test('all sources offline rejects even when an old cache is still stored', async t => {
   const f = fixture(t);
-  await startLoader(f.options);
-  const old = f.storage.get('pcm_main_cache');
-  f.global.Liko = {};
+  f.storage.set('pcm_main_cache', JSON.stringify({schema: 1, format: 'module', code}));
   let requests = 0;
-  const result = await startLoader({...f.options, download: async () => { requests++; return offline(); }});
-  assert.equal(requests, 6);
-  assert.equal(result.cached, true);
-  assert.equal(result.format, 'module');
-  assert.equal(f.storage.get('pcm_main_cache'), old);
-  assert.equal(f.executed.length, 2);
+  await assert.rejects(startLoader({...f.options, download: async () => { requests++; return offline(); }}), /載入失敗/);
+  assert.equal(requests, 3);
+  assert.equal(f.executed.length, 0);
 });
 
-test('downloaded JavaScript without a real startup signal cannot overwrite classic rescue', async t => {
-  const f = fixture(t);
-  const old = f.seedCache('classic', `${code} /* old */`);
-  const result = await startLoader({...f.options,
-    executeModule: () => {},
-    executeClassic: text => { if (text.includes('old')) f.execute(text); },
-  });
-  assert.equal(result.cached, true);
-  assert.equal(f.storage.get('pcm_main_cache'), old);
-});
-
-test('HTML, empty and pre-handshake releases are rejected before executing', async t => {
+test('HTML, empty, pre-handshake and silent releases are rejected', async t => {
   const f = fixture(t);
   for (const text of ['  ', '<!DOCTYPE html>', 'window.Liko.PCM = "old";']) {
-    await assert.rejects(startLoader({...f.options, download: async () => ({text})}), /無可用/);
+    await assert.rejects(startLoader({...f.options, download: async () => ({text})}), /載入失敗/);
     assert.equal(f.global.Liko.__PCMLoader__, undefined);
   }
   assert.equal(f.executed.length, 0);
-  assert.equal(f.storage.size, 0);
-});
-
-test('cache storage failure does not restart a successfully initialized PCM', async t => {
-  const f = fixture(t);
-  f.global.localStorage.setItem = () => { throw new Error('Quota exceeded'); };
-  assert.equal((await startLoader(f.options)).cached, false);
-  assert.equal(f.executed.length, 1);
+  await assert.rejects(startLoader({...f.options, executeModule: () => {}}), /載入失敗/);
 });
 
 test('simultaneous loader invocations share one download and one startup', async t => {
@@ -148,30 +99,22 @@ test('a failed independent startup can still recover through the loader', async 
   const pending = startLoader(f.options);
   await flush();
   gate.reject(new Error('independent start failed'));
-  assert.equal((await pending).cached, false);
+  assert.equal((await pending).format, 'module');
   assert.equal(f.executed.length, 2);
 });
 
-test('local loader uses local sources, waits for readiness and leaves production cache intact', async t => {
+test('local loader only uses the local module', async t => {
   const f = fixture(t), requested = [];
-  const old = f.seedCache();
-  const result = await startLoader({...f.options, localBase: 'http://localhost:5175/',
-    download: async url => {
-      requested.push(url);
-      if (url.includes('/dist/')) throw new Error('module unavailable');
-      return {text: code};
-    },
+  await startLoader({...f.options, localBase: 'http://localhost:5175/',
+    download: async url => { requested.push(url); return {text: code}; },
   });
-  assert.equal(result.format, 'classic');
-  assert.equal(requested.length, 2);
-  assert(requested.every(url => url.startsWith('http://localhost:5175/')));
+  assert.equal(requested.length, 1);
+  assert(requested[0].startsWith('http://localhost:5175/dist/pcm/PCM.js'));
   assert.equal(f.global.LikoDevBase, 'http://localhost:5175/Plugins/');
-  assert.equal(f.storage.get('pcm_main_cache'), old);
 });
 
-test('all stalled first-byte downloads abort, advance sources and eventually reach cache', async t => {
+test('all stalled first-byte downloads abort and advance through every source', async t => {
   const f = fixture(t);
-  f.seedCache();
   t.mock.timers.enable({apis: ['setTimeout']});
   const signals = [];
   t.mock.method(globalThis, 'fetch', (_url, {signal}) => new Promise((_, reject) => {
@@ -179,20 +122,19 @@ test('all stalled first-byte downloads abort, advance sources and eventually rea
     signal.addEventListener('abort', () => reject(signal.reason), {once: true});
   }));
   const {download, ...options} = f.options;
-  const pending = startLoader(options);
-  for (let i = 0; i < 6; i++) {
+  const failure = assert.rejects(startLoader(options), /載入失敗/);
+  for (let i = 0; i < 3; i++) {
     await flush();
     assert.equal(signals.length, i + 1);
     t.mock.timers.tick(45000);
     await flush();
     assert.equal(signals[i].aborted, true);
   }
-  assert.equal((await pending).cached, true);
+  await failure;
 });
 
-test('body inactivity aborts the response and allows cache rescue', async t => {
+test('body inactivity aborts the response', async t => {
   const f = fixture(t);
-  f.seedCache();
   t.mock.timers.enable({apis: ['setTimeout']});
   let body, firstSignal, requests = 0;
   t.mock.method(globalThis, 'fetch', async (_url, {signal}) => {
@@ -204,15 +146,39 @@ test('body inactivity aborts the response and allows cache rescue', async t => {
     }}));
   });
   const {download, ...options} = f.options;
-  const pending = startLoader(options);
+  const failure = assert.rejects(startLoader(options), /載入失敗/);
   await flush();
   body.enqueue(new TextEncoder().encode('/* first bytes'));
   await flush();
   t.mock.timers.tick(30000);
-  assert.equal((await pending).cached, true);
+  await failure;
   assert.equal(firstSignal.aborted, true);
 });
 
+
+test('enabled early plugins start before the PCM download, disabled ones do not', async t => {
+  for (const [saved, expected] of [[true, 1], [false, 0]]) {
+    const f = fixture(t), order = [];
+    f.storage.set('BC_PluginManager_Settings', JSON.stringify({'Liko-LCE': saved}));
+    await startLoader({...f.options,
+      preload: async url => { order.push(url); },
+      download: async () => { order.push('pcm'); return {text: code}; },
+    });
+    assert.equal(order.length, expected + 1);
+    assert.equal(order.at(-1), 'pcm');
+    if (expected) assert.match(order[0], /BC-LCE\/assets\/main\.js$/);
+  }
+});
+
+test('a failing early plugin or broken settings never block PCM', async t => {
+  const f = fixture(t);
+  f.storage.set('BC_PluginManager_Settings', '{"Liko-LCE":true}');
+  await startLoader({...f.options, preload: async () => { throw new Error('LCE offline'); }});
+  f.global.Liko = {};
+  f.storage.set('BC_PluginManager_Settings', '{broken');
+  await startLoader(f.options);
+  assert.equal(f.executed.length, 2);
+});
 
 const coreBuild = await build({
   stdin: {contents: "export {startPCM} from './src/pcm/compat/core.js';", resolveDir: process.cwd()},
@@ -262,30 +228,16 @@ test('real production dependency loader rejects missing SDK before reporting rea
 });
 
 for (const filename of ['PCM_Loader.user.js', 'PCM_Loader.local.user.js']) {
-  test(filename + ': generated loader starts the unmodified generated classic core', async t => {
+  test(filename + ': generated loader downloads only the module release', async t => {
     fixture(t);
     const browser = pcmBrowser();
     t.after(() => browser.stop());
-    const loader = await readFile(filename, 'utf8');
-    const core = await readFile('Plugins/main/Liko - Plugin Collection Manager.main.user.js', 'utf8');
-    const originalFetch = browser.context.fetch;
-    let sourceRequests = 0;
-    browser.context.fetch = async url => {
-      if (url.includes('/dist/')) { sourceRequests++; throw new Error('module unavailable'); }
-      if (url.includes('Collection%20Manager.main.user.js')) { sourceRequests++; return new Response(core); }
-      return originalFetch(url);
-    };
-    vm.runInContext(loader, browser.context);
-    const pending = browser.context.Liko.__PCMLoader__.promise;
-    await flush();
-    assert.equal(browser.context.Liko.PCM, undefined);
-    assert.equal(browser.storage.has('pcm_main_cache'), false);
-    browser.ready();
-    assert.equal((await pending).format, 'classic');
-    assert.equal(browser.context.Liko.PCM, PCM_VERSION);
-    assert.equal(browser.dictionaries.get('PCM').hideMainHall.TW, '大廳');
-    assert.equal(sourceRequests, filename.includes('.local.') ? 2 : 4);
-    if (filename.includes('.local.')) assert.equal(browser.storage.has('pcm_main_cache'), false);
-    else assert.equal(JSON.parse(browser.storage.get('pcm_main_cache')).code, core);
+    const requested = [];
+    browser.context.fetch = async url => { requested.push(url); throw new Error('offline'); };
+    vm.runInContext(await readFile(filename, 'utf8'), browser.context);
+    await assert.rejects(browser.context.Liko.__PCMLoader__.promise);
+    assert.equal(requested.length, filename.includes('.local.') ? 1 : 3);
+    assert(requested.every(url => url.includes('/dist/pcm/PCM.js')));
+    assert.equal(browser.storage.size, 0);
   });
 }

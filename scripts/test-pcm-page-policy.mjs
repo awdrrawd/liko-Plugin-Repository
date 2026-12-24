@@ -24,8 +24,8 @@ test('both loader modes stop before namespace creation, storage or downloads', a
   }
 });
 
-test('generated loaders and both core entry formats do nothing on changelog pages', async () => {
-  const scripts = await Promise.all(['PCM_Loader.user.js', 'PCM_Loader.local.user.js', 'Plugins/main/Liko - Plugin Collection Manager.main.user.js'].map(path => readFile(path, 'utf8')));
+test('generated loaders and the core entry do nothing on changelog pages', async () => {
+  const scripts = await Promise.all(['PCM_Loader.user.js', 'PCM_Loader.local.user.js'].map(path => readFile(path, 'utf8')));
   // Bundle the ESM entry as an async wrapper for the VM while retaining its real imports.
   const module = await build({entryPoints: ['src/pcm/entry.js'], bundle: true, write: false, format: 'esm'});
   scripts.push(`(async () => {${module.outputFiles[0].text}\n})()`);

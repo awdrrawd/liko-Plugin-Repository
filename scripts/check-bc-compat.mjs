@@ -33,7 +33,7 @@ export function collectHooks(root = ROOT) {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
       const stat = statSync(full);
-      if (stat.isDirectory()) { if (name !== 'experimental') walk(full); continue; }
+      if (stat.isDirectory()) { walk(full); continue; }
       if (!name.endsWith('.js') || SKIP_FILE.test(name)) continue;
       const text = readFileSync(full, 'utf8');
       const file = relative(root, full).split(sep).join('/');

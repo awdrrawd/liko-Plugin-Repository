@@ -4,10 +4,9 @@ import {fetchFirstText, isJavaScriptText} from './network.js';
 const SERVICE_LOADS_KEY = '__PCMServiceLoads__';
 
 export class DependencyLoader {
-  constructor({global = window, documentRef = document, runtime = null} = {}) {
+  constructor({global = window, documentRef = document} = {}) {
     this.global = global;
     this.document = documentRef;
-    this.runtime = runtime;
     this.loads = global[SERVICE_LOADS_KEY] ??= new Map();
   }
 
@@ -20,8 +19,7 @@ export class DependencyLoader {
         return true;
       })
       .catch(error => {
-        if (this.runtime) this.runtime.log('WARN', `Dependency failed: ${name}`, {error: String(error?.message || error)});
-        else console.warn(`[PCM] Dependency failed: ${name}`, error);
+        console.warn(`[PCM] Dependency failed: ${name}`, error);
         throw error;
       })
       .finally(() => {

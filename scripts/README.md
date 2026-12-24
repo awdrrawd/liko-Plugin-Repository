@@ -22,7 +22,7 @@ npm run build
 
 會依序建置 PCM、合併清單並解析版本，最後產生 README 與網站。
 
-- PCM 核心只有 `src/pcm/compat/core.js` 一份來源，ESM 與單檔版皆由建置產生。
+- PCM 核心只有 `src/pcm/compat/core.js` 一份來源，發布用的 ESM 由建置產生。
 - PCM 與加載器版本維護於 `src/pcm/release.js`；userscript 標頭維護於 `src/pcm/userscripts.json`。
 - 清單的本倉庫版本從實際檔案的 `@version` 取得，支援 Pages、raw GitHub、jsDelivr 網址；外部來源保留清單設定的版本。
 - 舊命令 `node .github/scripts/update-versions.mjs` 現在會呼叫同一份清單建置，不再另外改寫版本。

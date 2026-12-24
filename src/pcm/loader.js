@@ -1,16 +1,12 @@
 import {fetchText, isJavaScriptText} from './network.js';
-import {getRepositoryBases} from './config.js';
+import {EARLY_BOOT, getRepositoryBases, isEarlyBootEnabled, SETTINGS_KEY} from './config.js';
 import {isChangelogPage} from './page-policy.js';
 
-const CACHE_KEY = 'pcm_main_cache';
-const PATHS = {
-  module: 'dist/pcm/PCM.js',
-  classic: 'Plugins/main/Liko%20-%20Plugin%20Collection%20Manager.main.user.js',
-};
+const PATH = 'dist/pcm/PCM.js';
 
-function sourceUrls(path, localBase) {
-  if (localBase) return [new URL(`${path}?t=${Date.now()}`, localBase).href];
-  return getRepositoryBases({}).root.map((base, index) => `${base}${path}${index === 0 ? `?timestamp=${Date.now()}` : ''}`);
+function sourceUrls(localBase) {
+  if (localBase) return [new URL(`${PATH}?t=${Date.now()}`, localBase).href];
+  return getRepositoryBases({}).root.map(base => base + PATH);
 }
 
 function validateCode(code) {
@@ -22,7 +18,7 @@ function validateCode(code) {
 
 async function importCode(code) {
   // build:pcm emits a self-contained bundle without relative imports/import.meta URLs.
-  // Fetch once, execute these exact bytes, then cache only after successful startup.
+  // Fetch once and execute these exact bytes.
   const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
 }
@@ -36,18 +32,15 @@ async function waitForStartup(global) {
   }
 }
 
-function readCache(global) {
+// Start login-screen plugins without waiting for PCM to download and run.
+function startEarlyPlugins(global, preload) {
+  const warn = error => console.warn('[PCM] ⚠️ 提前載入插件失敗：', error);
   try {
-    const cached = JSON.parse(global.localStorage.getItem(CACHE_KEY) || 'null');
-    if (cached?.schema !== 1 || !['module', 'classic'].includes(cached.format)) return null;
-    validateCode(cached.code);
-    return cached;
-  } catch { return null; }
-}
-
-function writeCache(global, record) {
-  try { global.localStorage.setItem(CACHE_KEY, JSON.stringify(record)); }
-  catch (error) { console.warn('[PCM] 無法儲存備援快取：', error); }
+    const settings = JSON.parse(global.localStorage.getItem(SETTINGS_KEY) || '{}') || {};
+    for (const {id, url} of EARLY_BOOT) {
+      if (isEarlyBootEnabled(settings, id)) preload(url).catch(warn);
+    }
+  } catch (error) { warn(error); }
 }
 
 // Execution/download parameters also allow deterministic failure-path regression tests.
@@ -56,7 +49,7 @@ export function startLoader({
   global = window,
   download = fetchText,
   executeModule = importCode,
-  executeClassic = code => new Function(code)(),
+  preload = url => import(url),
 } = {}) {
   if (isChangelogPage(global.location)) return Promise.resolve();
   global.Liko ??= {};
@@ -76,42 +69,25 @@ export function startLoader({
     }
     // Do not replace a PCM installed independently by the user.
     if (global.Liko.PCM) return {format: 'existing'};
-    const cached = localBase ? null : readCache(global);
+    startEarlyPlugins(global, preload);
 
-    const execute = async (format, code) => {
-      validateCode(code);
-      const before = global.Liko.__PCMStartup__;
-      await (format === 'module' ? executeModule(code) : executeClassic(code));
-      if (global.Liko.__PCMStartup__ === before) throw new Error('PCM did not create a startup handshake');
-      await waitForStartup(global);
-    };
-
-    for (const format of ['module', 'classic']) {
-      for (const url of sourceUrls(PATHS[format], localBase)) {
-        try {
-          // Shared downloader: 45 s to first byte, 30 s without body progress.
-          const {text: code} = await download(url, {cache: 'no-store'});
-          await execute(format, code);
-          if (!localBase) writeCache(global, {
-            schema: 1, format, code, url, time: Date.now(), version: global.Liko.PCM,
-          });
-          console.log(`[PCM] ✅ ${localBase ? 'Local ' : ''}${format} PCM started`);
-          return {format, url, cached: false};
-        } catch (error) {
-          errors.push(error);
-          console.warn(`[PCM] ⚠️ ${url}:`, error);
-        }
+    for (const url of sourceUrls(localBase)) {
+      try {
+        // Shared downloader: 45 s to first byte, 30 s without body progress.
+        const {text: code} = await download(url, {cache: 'no-cache'});
+        validateCode(code);
+        const before = global.Liko.__PCMStartup__;
+        await executeModule(code);
+        if (global.Liko.__PCMStartup__ === before) throw new Error('PCM did not create a startup handshake');
+        await waitForStartup(global);
+        console.log(`[PCM] ✅ ${localBase ? 'Local ' : ''}PCM started`);
+        return {format: 'module', url};
+      } catch (error) {
+        errors.push(error);
+        console.warn(`[PCM] ⚠️ ${url}:`, error);
       }
     }
-
-    if (cached) {
-      try {
-        await execute(cached.format, cached.code);
-        console.log('[PCM] ✅ PCM started (cached fallback)');
-        return {format: cached.format, url: cached.url, cached: true};
-      } catch (error) { errors.push(error); }
-    }
-    throw new AggregateError(errors, 'PCM 載入失敗，無可用的備援版本');
+    throw new AggregateError(errors, 'PCM 載入失敗，請重新整理遊戲後再試');
   }).catch(error => {
     if (global.Liko.__PCMLoader__ === loader) delete global.Liko.__PCMLoader__;
     throw error;
