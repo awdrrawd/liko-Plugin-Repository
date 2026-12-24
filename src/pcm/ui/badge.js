@@ -78,8 +78,7 @@ export function createBadge({ version: MOD_VER, lifecycle: _lifecycle, warnOnce:
                 } catch(e) { pcmWarnOnce('hover-tracking', 'PCM 徽章懸停偵測失敗：', e); }
             });
         };
-        _lifecycle.mousemoveHandler = onMouseMove;
-        document.addEventListener("mousemove", onMouseMove);
+        _lifecycle.listen(document, "mousemove", onMouseMove);
     }
 
     function drawPCMBadge(character, x, y, zoom) {

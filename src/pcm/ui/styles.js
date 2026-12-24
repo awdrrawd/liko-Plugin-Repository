@@ -4,7 +4,7 @@ export function injectStyles() {
     const style = document.createElement("style");
     style.id = "bc-plugin-styles";
     style.textContent = `
-    .bc-plugin-container *,.bc-plugin-panel *,.bc-plugin-btn-group * { font-family:'PingFang TC','Microsoft JhengHei','Noto Sans TC','Heiti TC',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; user-select:none; -webkit-user-select:none; }
+    .bc-plugin-panel *,.bc-plugin-btn-group * { font-family:'PingFang TC','Microsoft JhengHei','Noto Sans TC','Heiti TC',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; user-select:none; -webkit-user-select:none; }
 
     .bc-plugin-btn-group { position:fixed; top:60px; right:20px; display:flex; flex-direction:column; align-items:center; gap:8px; z-index:2147483647; touch-action:none; }
 
@@ -172,11 +172,7 @@ export function injectStyles() {
     .bc-plugin-fusam h4 { margin:0; color:#fff; font-size:15px; }
     .bc-plugin-fusam p { margin:0; max-width:310px; font-size:11px; line-height:1.6; }
     .bc-plugin-fusam-link { font-size:12px; padding:10px 15px; border:1px solid rgba(190,165,255,.32); border-radius:12px; color:#fff; background:linear-gradient(135deg,rgba(154,108,255,.38),rgba(92,65,155,.5)); text-decoration:none; }
-    .bc-plugin-settings-overlay { position:fixed; inset:0; z-index:2147483648; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.58); backdrop-filter:blur(4px); }
-    .bc-plugin-settings-card { width:min(340px,94vw); max-height:calc(100dvh - 24px); overflow-y:auto; padding:18px; border:1px solid rgba(190,165,255,.3); border-radius:20px; color:#fff; background:#1c192b; box-shadow:0 22px 60px rgba(0,0,0,.48); }
-    .bc-plugin-settings-card h3 { margin:0 0 15px; font-size:16px; }
     .bc-plugin-setting-row { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:44px; border-bottom:1px solid rgba(204,190,255,.1); color:#d8d2e5; font-size:12px; }
-    .bc-plugin-setting-row select { font-size:12px; max-width:150px; padding:7px 9px; border:1px solid rgba(204,190,255,.18); border-radius:9px; color:#fff; background:#292541; }
     .bc-plugin-setting-toggle { position:relative; width:44px; height:26px; flex:0 0 44px; }
     .bc-plugin-setting-toggle input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
     .bc-plugin-setting-toggle-track { position:absolute; inset:0; border:1px solid rgba(204,190,255,.18); border-radius:16px; background:rgba(255,255,255,.09); cursor:pointer; transition:background .2s,border-color .2s; }
@@ -184,7 +180,6 @@ export function injectStyles() {
     .bc-plugin-setting-toggle input:checked + .bc-plugin-setting-toggle-track { border-color:#a987fa; background:linear-gradient(135deg,#9a6cff,#7147dc); }
     .bc-plugin-setting-toggle input:checked + .bc-plugin-setting-toggle-track::after { left:21px; background:#fff; }
     .bc-plugin-settings-done { font-size:13px; width:100%; margin-top:16px; padding:10px; border:0; border-radius:11px; color:#fff; background:linear-gradient(135deg,#9a6cff,#7147dc); }
-    .bc-plugin-settings-card .bc-plugin-fusam { min-height:0; padding:14px 0 0; gap:8px; }
     .bc-plugin-settings-inline { padding:12px 4px 72px; color:#fff; }
     .bc-plugin-settings-inline h3 { margin:0 0 12px; font-size:16px; }
     .bc-plugin-settings-inline .bc-plugin-fusam { min-height:0; padding:16px 0 4px; gap:9px; }

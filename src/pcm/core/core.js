@@ -32,7 +32,6 @@ export function startPCM() {
     let isInitialized = false;
     const _lifecycle = new Lifecycle();
     _lifecycle.add(() => {
-        if (_lifecycle.mousemoveHandler) document.removeEventListener('mousemove', _lifecycle.mousemoveHandler);
         for (const id of ['bc-plugin-btn-group', 'bc-plugin-panel', 'bc-plugin-styles', 'pcm-notification-stack']) {
             document.getElementById(id)?.remove();
         }
@@ -1813,8 +1812,7 @@ export function startPCM() {
     }
 
     function monitorPageChanges() {
-        const id = _lifecycle.interval(() => checkLanguageChange(), 5000);
-
+        _lifecycle.interval(() => checkLanguageChange(), 5000);
         createManagerUI();
     }
 
