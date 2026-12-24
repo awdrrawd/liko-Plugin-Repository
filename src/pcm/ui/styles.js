@@ -27,9 +27,10 @@ export function injectStyles() {
     .bc-plugin-load-progress { width:56px; display:flex; flex-direction:column; gap:6px; }
     .is-open .bc-plugin-load-progress { display:none; }
     .bc-plugin-progress-pill { position:relative; height:18px; border:1px solid rgba(204,190,255,.24); border-radius:999px; background:rgba(21,19,35,.94); box-shadow:0 4px 12px rgba(0,0,0,.35); }
-    .bc-plugin-progress-pill::before { content:''; position:absolute; inset:1px; border-radius:999px; background:linear-gradient(90deg,#7147dc,#9a6cff); clip-path:inset(0 calc(100% - var(--pcm-progress,0%)) 0 0 round 999px); transition:clip-path .15s linear; }
-    .bc-plugin-progress-pill[data-state="done"]::before { background:linear-gradient(90deg,#2f8f5b,#45b87a); }
-    .bc-plugin-progress-pill[data-state="failed"]::before { background:linear-gradient(90deg,#a93848,#d9566a); }
+    .bc-plugin-progress-pill::before { content:''; position:absolute; inset:1px; border-radius:999px; --pcm-fill:#8259e8; background:var(--pcm-fill); clip-path:inset(0 calc(100% - var(--pcm-progress,0%)) 0 0 round 999px); transition:clip-path .15s linear; }
+    .bc-plugin-progress-pill[data-state="done"]::before { --pcm-fill:#39a66c; }
+    /* 只有失敗的部分染紅；至少保留 8px，項目很多時單一失敗也看得見。 */
+    .bc-plugin-progress-pill[data-failed]::before { --pcm-split:min(var(--pcm-done,0%), calc(var(--pcm-progress,0%) - 8px)); background:linear-gradient(90deg,var(--pcm-fill) var(--pcm-split),#d9566a var(--pcm-split)); }
     .bc-plugin-progress-text { position:relative; display:block; color:#fff; font-size:10px; font-weight:700; line-height:16px; text-align:center; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.6); }
     /* 12px 高的 F，上緣露出藥丸 3px（25%）；top 需扣掉 1px 邊框 */
     .bc-plugin-progress-tag { position:absolute; z-index:1; top:-4px; left:5px; color:#fff; font-size:12px; font-weight:900; line-height:12px; text-shadow:0 0 3px #15132a,0 0 3px #15132a,0 1px 2px #000; }

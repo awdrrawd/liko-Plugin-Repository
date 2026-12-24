@@ -34,12 +34,14 @@ export function renderLoadProgress(root, counts, describe) {
         if (!count) continue;
         const { failed, total } = count;
         const done = root.shown[kind] = Math.min(root.shown[kind] + 1, count.done);
-        const state = failed ? 'failed' : done >= total ? 'done' : 'loading';
+        const state = done + failed >= total ? 'done' : 'loading';
         const label = pill.querySelector('.bc-plugin-progress-text');
         const text = `${done}/${total}`;
         if (label.textContent !== text) label.textContent = text;
         pill.dataset.state = state;
-        // Failed entries are settled too: they fill the bar but are not counted as loaded.
+        pill.toggleAttribute('data-failed', failed > 0);
+        // Failed entries are settled too: they fill the bar (as a red segment) but are not counted as loaded.
+        pill.style.setProperty('--pcm-done', `${Math.min(100, done / total * 100)}%`);
         pill.style.setProperty('--pcm-progress', `${Math.min(100, (done + failed) / total * 100)}%`);
         pill.setAttribute('aria-valuemax', String(total));
         pill.setAttribute('aria-valuenow', String(done));
