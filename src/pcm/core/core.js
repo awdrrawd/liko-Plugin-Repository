@@ -11,7 +11,10 @@ import {installFusamCompat} from '../plugins/fusam-compat.js';
 import {isChangelogPage} from '../page-policy.js';
 import {createBadge} from '../ui/badge.js';
 import {injectStyles} from '../ui/styles.js';
-import {enableAeeStyleDragScroll, enableMomentumScroll, makeDraggable} from '../ui/scroll.js';
+import {enableAeeStyleDragScroll, enableMomentumScroll} from '../ui/scroll.js';
+import {setupBalloon} from '../ui/balloon.js';
+import {createLoadProgress, renderLoadProgress} from '../ui/progress.js';
+import {createModal, MODAL_IDS} from '../ui/modal.js';
 import {buildAllFetchUrls, getLoadType, makeLoadFailure} from '../plugins/sources.js';
 
 // Shared application implementation for ESM and classic userscript releases.
@@ -32,7 +35,7 @@ export function startPCM() {
     let isInitialized = false;
     const _lifecycle = new Lifecycle();
     _lifecycle.add(() => {
-        for (const id of ['bc-plugin-btn-group', 'bc-plugin-panel', 'bc-plugin-styles', 'pcm-notification-stack']) {
+        for (const id of ['bc-plugin-btn-group', 'bc-plugin-panel', 'bc-plugin-styles', 'pcm-notification-stack', 'pcm-toggle-notif', ...MODAL_IDS]) {
             document.getElementById(id)?.remove();
         }
     });
@@ -477,11 +480,9 @@ export function startPCM() {
             if (item.getAttribute('data-plugin-id') !== id) return;
             item.classList.toggle('failed', next.status === 'failed');
             item.classList.toggle('runtime-warning', !!next.postLoadError);
-            const label = item.querySelector('.bc-plugin-runtime-status');
-            if (label) {
-                label.textContent = getRuntimeText(next);
-                label.setAttribute('data-status', next.reloadRequired ? 'reload' : next.status);
-            }
+            item.dataset.runtime = next.status;
+            const dot = item.querySelector('.bc-plugin-status-dot');
+            if (dot) dot.title = getRuntimeText(next);
         });
     }
     function getRuntimeText(runtime) {
@@ -776,8 +777,66 @@ export function startPCM() {
     let filterMode     = 'all';    // 'all' | 'enabled' | 'disabled'
     let isCustomEditMode = false;
     let activeTab      = 'local';
-    let _docClickHandler = null;
-    _lifecycle.add(() => { if (_docClickHandler) document.removeEventListener('click', _docClickHandler); });
+    // Set by createManagerUI(): closes the open panel / releases listeners of the current DOM.
+    let closePanel = null, teardownUI = null;
+    _lifecycle.add(() => teardownUI?.());
+
+    function destroyManagerUI() {
+        teardownUI?.();
+        teardownUI = closePanel = null;
+        document.getElementById('bc-plugin-btn-group')?.remove();
+        document.getElementById('bc-plugin-panel')?.remove();
+        currentUIState = null;
+    }
+
+    // === 登入畫面載入進度 ========================================
+
+    function isLoginScreen() {
+        const screen = typeof CurrentScreen === 'undefined' ? '' : CurrentScreen;
+        return screen === 'Login' || (!screen && /\/login|Login\.html/i.test(window.location.href));
+    }
+
+    function countStates(states) {
+        const values = [...states.values()];
+        return { total: values.length, done: values.filter(v => v === 'loaded').length, failed: values.filter(v => v === 'failed').length };
+    }
+
+    function getLoadCounts() {
+        const stateOf = id => loadedPlugins.has(id) ? 'loaded' : failedPlugins.has(id) ? 'failed' : 'pending';
+
+        const pcm = new Map();
+        if (pluginsLoaded) {
+            [...subPlugins.filter(p => isPluginEnabled(p) || isPluginEnabledInAccount(p)), ...customPlugins.filter(p => p.enabled)]
+                .filter(p => p.url || p.inlineCode)
+                .forEach(p => pcm.set(p.id, stateOf(p.id)));
+        }
+
+        // FUSAM = PCM 的 FUSAM 分頁啟用項 + 真正 FUSAM 自己載入的插件（以 id 去重）。
+        const fusam = new Map();
+        const own = fusamPlugins.length
+            ? fusamPlugins.filter(p => p.enabled).map(p => p.fusamId)
+            : Object.keys(fusamPluginSettings).filter(id => fusamPluginSettings[id]);
+        own.forEach(id => fusam.set(id, stateOf(`fusam:${id}`)));
+        if (hasExternalFusam()) {
+            for (const [id, addon] of Object.entries(window.FUSAM.addons || {})) {
+                if (!addon?.distribution) continue;
+                fusam.set(id, addon.status === 'loaded' ? 'loaded' : addon.status === 'error' ? 'failed' : 'pending');
+            }
+        }
+
+        const pcmCount = countStates(pcm), fusamCount = countStates(fusam);
+        return { pcm: pcmCount.total ? pcmCount : null, fusam: fusamCount.total > 1 ? fusamCount : null };
+    }
+
+    function updateLoadProgress() {
+        const root = document.querySelector('#bc-plugin-btn-group .bc-plugin-load-progress');
+        if (!root) return;
+        renderLoadProgress(root, isLoginScreen() ? getLoadCounts() : { pcm: null, fusam: null }, (kind, { done, failed, total }) =>
+            t(kind === 'pcm' ? 'progressPcm' : 'progressFusam', { done, total }) + (failed ? ` (${failed} ${t('failed')})` : ''));
+        // The tooltip opens toward the middle of the screen.
+        const group = root.parentElement, rect = group.getBoundingClientRect();
+        group.classList.toggle('on-left', rect.left + rect.width / 2 < window.innerWidth / 2);
+    }
     let lastDetectedLanguage = null;
 
     // === 篩選 ===================================================
@@ -849,17 +908,10 @@ export function startPCM() {
     function showChangelogModal() {
         const existing = document.getElementById("pcm-changelog-modal");
         if (existing) { existing.remove(); return; }
-        const overlay = document.createElement("div");
-        overlay.id = "pcm-changelog-modal";
-        overlay.style.cssText = "position:fixed;inset:0;z-index:2147483648;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;";
-        const box = document.createElement("div");
-        box.style.cssText = "background:rgba(26,32,46,0.98);border:1px solid rgba(127,83,205,0.4);border-radius:16px;padding:24px;max-width:340px;width:90%;box-shadow:0 20px 40px rgba(0,0,0,0.4);font-family:'PingFang TC','Microsoft JhengHei','Noto Sans TC','Heiti TC',sans-serif;color:#fff;";
         const log = isCJK() ? (remoteChangelogTW.length ? remoteChangelogTW : remoteChangelogEN) : (remoteChangelogEN.length ? remoteChangelogEN : remoteChangelogTW);
-        const items = (log.length ? log : ["..."]).map(c => `<li style="margin:6px 0;font-size:13px;color:#d4c8f5;">${escapeHtml(c)}</li>`).join('');
-        box.innerHTML = `<div style="font-size:16px;font-weight:600;margin-bottom:4px;">${escapeHtml(t('changelogTitle'))}</div><div style="font-size:12px;color:#a0a9c0;margin-bottom:16px;">v${escapeHtml(remoteVersion)}</div><ul style="padding-left:18px;margin:0 0 20px;list-style:disc;">${items}</ul><button id="pcm-cl-close" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#7F53CD,#A78BFA);color:#fff;font-size:14px;cursor:pointer;font-family:inherit;">${escapeHtml(t('changelogClose'))}</button>`;
-        overlay.appendChild(box); document.body.appendChild(overlay);
-        document.getElementById("pcm-cl-close").addEventListener("click", () => overlay.remove());
-        overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+        const items = (log.length ? log : ["..."]).map(c => `<li>${escapeHtml(c)}</li>`).join('');
+        const { box, close } = createModal('pcm-changelog-modal', 'changelog', `<div class="pcm-modal-title">${escapeHtml(t('changelogTitle'))}</div><div class="pcm-modal-sub">v${escapeHtml(remoteVersion)}</div><ul class="pcm-modal-list">${items}</ul><button type="button" class="pcm-modal-btn primary">${escapeHtml(t('changelogClose'))}</button>`);
+        box.querySelector('button').addEventListener('click', close);
     }
 
     // === Plugin Item ============================================
@@ -894,12 +946,12 @@ export function startPCM() {
         const toggleHtml = source === 'fusam'
             ? `<button class="bc-plugin-fusam-channel" data-plugin-fusam-channel="${escapeHtml(plugin.id)}" data-state="${escapeHtml(plugin.distribution || 'off')}">${escapeHtml(getFusamChannelLabel(plugin, plugin.distribution || 'off'))}</button>`
             : isTri
-            ? (() => { const labels = getTriLabels(plugin); return `<button class="bc-plugin-toggle-tri" data-plugin-tri="${plugin.id}" data-source="${source}" data-state="${currentState}"><div class="bc-plugin-toggle-tri-track"></div><div class="bc-plugin-toggle-tri-labels"><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[0])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[1])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[2])}</span></div></button>`; })()
-            : `<button class="bc-plugin-toggle${isEnabled ? ' active' : ''}" data-plugin="${plugin.id}" data-source="${source}"></button>`;
+            ? (() => { const labels = getTriLabels(plugin); return `<button class="bc-plugin-toggle-tri" data-plugin-tri="${escapeHtml(plugin.id)}" data-source="${source}" data-state="${currentState}"><div class="bc-plugin-toggle-tri-track"></div><div class="bc-plugin-toggle-tri-labels"><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[0])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[1])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[2])}</span></div></button>`; })()
+            : `<button class="bc-plugin-toggle${isEnabled ? ' active' : ''}" data-plugin="${escapeHtml(plugin.id)}" data-source="${source}"></button>`;
 
-        const runtimeStatus = runtime.reloadRequired ? 'reload' : runtime.status;
-        const runtimeText = getRuntimeText(runtime);
-        item.innerHTML = `${infoBtnHtml}<div class="bc-plugin-item-header"><div class="bc-plugin-icon">${iconHtml}</div><div class="bc-plugin-info"><h4 class="bc-plugin-name">${escapeHtml(getPluginName(plugin))}</h4><p class="bc-plugin-desc">${escapeHtml(getPluginDescription(plugin))}</p><small class="bc-plugin-runtime-status" data-status="${escapeHtml(runtimeStatus)}">${escapeHtml(runtimeText)}</small></div>${toggleHtml}</div>`;
+        item.dataset.runtime = runtime.status;
+        const displayId = plugin.fusamId || plugin.id;
+        item.innerHTML = `<div class="bc-plugin-icon-wrap"><div class="bc-plugin-icon">${iconHtml}</div><span class="bc-plugin-status-dot" role="img" title="${escapeHtml(getRuntimeText(runtime))}"></span></div><div class="bc-plugin-info"><small class="bc-plugin-id">${escapeHtml(displayId)}</small><h4 class="bc-plugin-name">${escapeHtml(getPluginName(plugin))}</h4><p class="bc-plugin-desc">${escapeHtml(getPluginDescription(plugin))}</p></div>${toggleHtml}${infoBtnHtml}`;
         const iconImage = item.querySelector('.bc-plugin-icon-image');
         if (iconImage) iconImage.addEventListener('error', () => {
             console.warn(`🐈‍⬛ [PCM] ⚠️ 插件圖片載入失敗，改用 Emoji：${plugin.id} (${iconUrl})`);
@@ -1117,44 +1169,28 @@ export function startPCM() {
 
     function showAddPluginPanel() {
         if (document.getElementById('pcm-add-panel')) return;
-        const overlay = document.createElement('div');
-        overlay.id = 'pcm-add-panel';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483648;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;';
-
-        const box = document.createElement('div');
-        box.style.cssText = 'background:rgba(26,32,46,0.98);border:1px solid rgba(127,83,205,0.4);border-radius:16px;padding:20px;width:320px;max-width:90vw;font-size:12px;box-shadow:0 20px 40px rgba(0,0,0,0.4);font-family:\'PingFang TC\',\'Microsoft JhengHei\',\'Noto Sans TC\',\'Heiti TC\',sans-serif;color:#fff;';
-
-        const fieldStyle = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;font-family:inherit;outline:none;margin-bottom:10px;';
-
-        box.innerHTML = `
-            <div style="font-size:15px;font-weight:600;margin-bottom:14px;">${escapeHtml(t('customAddTitle'))}</div>
-            <label style="font-size:11px;color:#a0a9c0;display:block;margin-bottom:4px;">${escapeHtml(t('customFieldName'))}</label>
-            <input id="pcm-add-name" type="text" style="${fieldStyle}" autocomplete="off" />
-            <label style="font-size:11px;color:#a0a9c0;display:block;margin-bottom:4px;">${escapeHtml(t('customFieldUrl'))}</label>
-            <input id="pcm-add-url"  type="text" style="${fieldStyle}" autocomplete="off" placeholder="https://..." />
-            <label style="font-size:11px;color:#a0a9c0;display:block;margin-bottom:4px;">${escapeHtml(t('customFieldIcon'))}</label>
-            <input id="pcm-add-icon" type="text" style="${fieldStyle}" autocomplete="off" placeholder="🔌 / https://..." />
-            <label style="font-size:11px;color:#a0a9c0;display:block;margin-bottom:4px;">${escapeHtml(t('customFieldDesc'))}</label>
-            <input id="pcm-add-desc" type="text" style="${fieldStyle}" autocomplete="off" />
-            <label style="font-size:11px;color:#a0a9c0;display:block;margin-bottom:4px;">${escapeHtml(t('customFieldType'))}</label>
-            <div id="pcm-add-type" class="pcm-module-select" style="position:relative;margin-bottom:14px;">
-                <button id="pcm-add-type-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" style="${fieldStyle.replace('margin-bottom:10px','margin-bottom:0')}text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                    <span id="pcm-add-type-label">${escapeHtml(t('customTypeEval'))}</span><span aria-hidden="true" style="font-size:10px;">▼</span>
+        const field = (id, label, extra = '') => `<label class="pcm-modal-label" for="${id}">${escapeHtml(t(label))}</label><input id="${id}" class="pcm-modal-field" type="text" autocomplete="off"${extra} />`;
+        const option = (value, label) => `<button type="button" role="option" aria-selected="${value === 'eval'}" data-value="${value}">${escapeHtml(t(label))}</button>`;
+        const { overlay, close } = createModal('pcm-add-panel', 'form', `
+            <div class="pcm-modal-title">${escapeHtml(t('customAddTitle'))}</div>
+            ${field('pcm-add-name', 'customFieldName')}
+            ${field('pcm-add-url', 'customFieldUrl', ' placeholder="https://..."')}
+            ${field('pcm-add-icon', 'customFieldIcon', ' placeholder="🔌 / https://..."')}
+            ${field('pcm-add-desc', 'customFieldDesc')}
+            <label class="pcm-modal-label">${escapeHtml(t('customFieldType'))}</label>
+            <div id="pcm-add-type" class="pcm-modal-select">
+                <button id="pcm-add-type-trigger" class="pcm-modal-field" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span id="pcm-add-type-label">${escapeHtml(t('customTypeEval'))}</span><span aria-hidden="true">▼</span>
                 </button>
-                <div id="pcm-add-type-menu" role="listbox" tabindex="-1" hidden style="position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2;padding:4px;background:rgba(22,27,40,.99);border:1px solid rgba(167,139,250,.45);border-radius:9px;box-shadow:0 12px 28px rgba(0,0,0,.5);">
-                    <button type="button" role="option" aria-selected="true" data-value="eval" style="display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:rgba(127,83,205,.35);color:#fff;text-align:left;font:inherit;cursor:pointer;">${escapeHtml(t('customTypeEval'))}</button>
-                    <button type="button" role="option" aria-selected="false" data-value="scr" style="display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:#d8dcec;text-align:left;font:inherit;cursor:pointer;">${escapeHtml(t('customTypeScr'))}</button>
-                    <button type="button" role="option" aria-selected="false" data-value="mod" style="display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:#d8dcec;text-align:left;font:inherit;cursor:pointer;">${escapeHtml(t('customTypeMod'))}</button>
+                <div id="pcm-add-type-menu" class="pcm-modal-menu" role="listbox" tabindex="-1" hidden>
+                    ${option('eval', 'customTypeEval')}${option('scr', 'customTypeScr')}${option('mod', 'customTypeMod')}
                 </div>
             </div>
-            <div style="display:flex;gap:8px;">
-                <button id="pcm-add-cancel" style="flex:1;padding:9px;border:1px solid rgba(255,255,255,0.15);border-radius:8px;background:transparent;color:#a0a9c0;font-size:13px;cursor:pointer;font-family:inherit;">${escapeHtml(t('customBtnCancel'))}</button>
-                <button id="pcm-add-confirm" style="flex:1;padding:9px;border:none;border-radius:8px;background:linear-gradient(135deg,#7F53CD,#A78BFA);color:#fff;font-size:13px;cursor:pointer;font-family:inherit;font-weight:600;">${escapeHtml(t('customBtnAdd'))}</button>
+            <div class="pcm-modal-actions">
+                <button id="pcm-add-cancel" type="button" class="pcm-modal-btn">${escapeHtml(t('customBtnCancel'))}</button>
+                <button id="pcm-add-confirm" type="button" class="pcm-modal-btn primary">${escapeHtml(t('customBtnAdd'))}</button>
             </div>
-        `;
-
-        overlay.appendChild(box);
-        document.body.appendChild(overlay);
+        `);
 
         const nameInput    = overlay.querySelector('#pcm-add-name');
         const urlInput     = overlay.querySelector('#pcm-add-url');
@@ -1183,11 +1219,7 @@ export function startPCM() {
         const selectType = option => {
             selectedType = option.dataset.value;
             typeLabel.textContent = option.textContent;
-            typeOptions.forEach(o => {
-                const active = o === option;
-                o.setAttribute('aria-selected', String(active));
-                o.style.background = active ? 'rgba(127,83,205,.35)' : 'transparent';
-            });
+            typeOptions.forEach(o => o.setAttribute('aria-selected', String(o === option)));
             setTypeMenuOpen(false);
             typeTrigger.focus();
         };
@@ -1203,10 +1235,7 @@ export function startPCM() {
             else typeOptions[(current + (e.key === 'ArrowDown' ? 1 : -1) + typeOptions.length) % typeOptions.length].focus();
         });
 
-        const close = () => overlay.remove();
         cancelBtn.addEventListener('click', e => { e.stopPropagation(); close(); });
-        // stopPropagation prevents _docClickHandler from closing the main panel
-        overlay.addEventListener('click', e => { e.stopPropagation(); if (e.target === overlay) close(); });
 
         confirmBtn.addEventListener('click', e => {
             e.stopPropagation();
@@ -1236,24 +1265,14 @@ export function startPCM() {
         if (!plugin) return;
         if (document.getElementById('pcm-delete-panel')) return;
 
-        const overlay = document.createElement('div');
-        overlay.id = 'pcm-delete-panel';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483648;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;';
-
-        const box = document.createElement('div');
-        box.style.cssText = 'background:rgba(26,32,46,0.98);border:1px solid rgba(255,80,80,0.3);border-radius:14px;padding:20px;width:280px;max-width:90vw;font-family:\'PingFang TC\',\'Microsoft JhengHei\',\'Noto Sans TC\',\'Heiti TC\',sans-serif;color:#fff;text-align:center;';
-        box.innerHTML = `
-            <div style="font-size:14px;margin-bottom:16px;line-height:1.5;">${escapeHtml(t('customDeleteConfirm', { name: plugin.name }))}</div>
-            <div style="display:flex;gap:8px;">
-                <button id="pcm-del-no"  style="flex:1;padding:9px;border:1px solid rgba(255,255,255,0.15);border-radius:8px;background:transparent;color:#a0a9c0;font-size:13px;cursor:pointer;font-family:inherit;">${escapeHtml(t('customBtnCancel'))}</button>
-                <button id="pcm-del-yes" style="flex:1;padding:9px;border:none;border-radius:8px;background:rgba(200,50,50,0.7);color:#fff;font-size:13px;cursor:pointer;font-family:inherit;font-weight:600;">${escapeHtml(t('customDeleteYes'))}</button>
+        const { overlay, close } = createModal('pcm-delete-panel', 'confirm', `
+            <div class="pcm-modal-message">${escapeHtml(t('customDeleteConfirm', { name: plugin.name }))}</div>
+            <div class="pcm-modal-actions">
+                <button id="pcm-del-no" type="button" class="pcm-modal-btn">${escapeHtml(t('customBtnCancel'))}</button>
+                <button id="pcm-del-yes" type="button" class="pcm-modal-btn danger">${escapeHtml(t('customDeleteYes'))}</button>
             </div>
-        `;
-        overlay.appendChild(box); document.body.appendChild(overlay);
-
-        const close = () => overlay.remove();
+        `);
         overlay.querySelector('#pcm-del-no').addEventListener('click', e => { e.stopPropagation(); close(); });
-        overlay.addEventListener('click', e => { e.stopPropagation(); if (e.target === overlay) close(); });
         overlay.querySelector('#pcm-del-yes').addEventListener('click', e => {
             e.stopPropagation();
             const name = plugin.name;
@@ -1403,12 +1422,14 @@ export function startPCM() {
 
         if (!show) {
             cachedViewingCharacter = null; lastCharacterCheck = 0;
+            closePanel?.();
             if (eg) eg.style.display = 'none';
-            if (ep) { ep.style.display = 'none'; ep.classList.remove('show'); }
+            if (ep) ep.style.display = 'none';
             return;
         }
-        if (eg && ep) { eg.style.display = ''; ep.style.display = ''; applyFloatingBtnVisibility(); return; }
-        if (eg) eg.remove(); if (ep) ep.remove();
+        if (eg && ep) { eg.style.display = ''; ep.style.display = ''; applyFloatingBtnVisibility(); updateLoadProgress(); return; }
+        destroyManagerUI();
+        currentUIState = show;
 
         injectStyles();
 
@@ -1418,32 +1439,26 @@ export function startPCM() {
         btnGroup.className = 'bc-plugin-btn-group';
 
         const floatBtn = document.createElement('button');
+        floatBtn.type = 'button';
         floatBtn.className = 'bc-plugin-floating-btn';
-        floatBtn.innerHTML = `<img src="https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png" alt="🐱" />`;
-        floatBtn.title = t('welcomeTitle');
+        floatBtn.innerHTML = `<img src="https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png" alt="🐱" draggable="false" />`;
+        floatBtn.setAttribute('aria-label', t('welcomeTitle'));
 
-        const refreshBtn = document.createElement('button');
-        refreshBtn.id = 'bc-plugin-refresh-btn';
-        refreshBtn.className = 'bc-plugin-refresh-btn'; // kept for CSS fallback
-        refreshBtn.innerHTML = '↻';
-        refreshBtn.title = t('refreshTitle');
-        refreshBtn.style.display = 'none';
+        const headerButton = (className, icon, titleKey, id) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `bc-plugin-header-btn ${className}`;
+            if (id) button.id = id;
+            button.textContent = icon;
+            button.title = t(titleKey);
+            return button;
+        };
+        const changelogBtn = headerButton('bc-plugin-changelog-btn', '📋', 'changelogTitle');
+        const refreshBtn = headerButton('bc-plugin-refresh-btn', '↻', 'refreshTitle', 'bc-plugin-refresh-btn');
+        const settingsBtn = headerButton('bc-plugin-settings-btn', '⚙', 'settingsTitle');
 
-        const changelogBtn = document.createElement('button');
-        changelogBtn.className = 'bc-plugin-changelog-btn';
-        changelogBtn.innerHTML = '📋';
-        changelogBtn.title = t('changelogTitle');
-        changelogBtn.style.display = 'none';
-        const settingsBtn = document.createElement('button');
-        settingsBtn.className = 'bc-plugin-settings-btn';
-        settingsBtn.innerHTML = '⚙';
-        settingsBtn.title = t('settingsTitle');
-
-        btnGroup.append(floatBtn);
+        btnGroup.append(floatBtn, createLoadProgress());
         document.body.appendChild(btnGroup);
-        makeDraggable(btnGroup);
-        applyFloatingBtnVisibility();
-        window.Liko?.__PCMFusamCompat__?.applyButtonOptions?.();
 
         // ── Panel ──
         const panel = document.createElement('div');
@@ -1453,10 +1468,8 @@ export function startPCM() {
         // Header
         const header = document.createElement('div');
         header.className = 'bc-plugin-header';
-        header.innerHTML = `<div class="bc-plugin-top-row"><img class="bc-plugin-brand" src="https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png" alt=""><div class="bc-plugin-title-wrap"><h3 class="bc-plugin-title">${t('welcomeTitle')}</h3><small class="bc-plugin-summary"></small></div><div class="bc-plugin-header-actions"></div></div>`;
+        header.innerHTML = `<div class="bc-plugin-top-row"><img class="bc-plugin-brand" src="https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png" alt=""><div class="bc-plugin-title-wrap"><h3 class="bc-plugin-title">${escapeHtml(t('welcomeTitle'))}</h3><small class="bc-plugin-summary"></small></div><div class="bc-plugin-header-actions"></div></div>`;
         header.querySelector('.bc-plugin-header-actions').append(changelogBtn, refreshBtn, settingsBtn);
-        refreshBtn.style.display = 'flex';
-        changelogBtn.style.display = 'flex';
 
         // Tabs
         const tabsBar = document.createElement('div');
@@ -1476,6 +1489,8 @@ export function startPCM() {
         tabs.account.textContent = t('tabAccount');
         tabs.fusam.textContent   = t('tabFusam');
         tabs.custom.textContent  = t('tabCustom');
+        tabsBar.setAttribute('role', 'tablist');
+        Object.entries(tabs).forEach(([key, tab]) => { tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(key === 'local')); });
         tabs.fusam.style.display  = pcmUiSettings.showFusamTab ? '' : 'none';
         tabs.custom.style.display = pcmUiSettings.showCustomTab ? '' : 'none';
         tabsBar.append(tabs.local, tabs.account, tabs.fusam, tabs.custom);
@@ -1491,10 +1506,13 @@ export function startPCM() {
         const filterBtn = document.createElement('button');
         filterBtn.className = 'bc-plugin-filter-btn';
         filterBtn.title = t('filterAll');
+        filterBtn.type = 'button';
         filterBtn.textContent = '☰';
         const gearBtn = document.createElement('button');
         gearBtn.className = 'bc-plugin-gear-btn';
-        gearBtn.textContent = '⚙';
+        gearBtn.type = 'button';
+        gearBtn.textContent = '✎'; // 自訂分頁的編輯模式；⚙ 只代表 PCM 設定
+        gearBtn.title = t('tabCustom');
         gearBtn.style.display = 'none';
         const sourceNote = document.createElement('div');
         sourceNote.className = 'bc-plugin-source-note';
@@ -1538,7 +1556,10 @@ export function startPCM() {
         const customAddFab = buildAddItem();
         customAddFab.style.display = 'none';
 
-        panel.append(header, searchRow, contentLocal, contentAccount, contentFusam, contentCustom, contentSettings, footer, customAddFab);
+        const body = document.createElement('div');
+        body.className = 'bc-plugin-body';
+        body.append(contentLocal, contentAccount, contentFusam, contentCustom, contentSettings);
+        panel.append(header, searchRow, body, footer, customAddFab);
         document.body.appendChild(panel);
 
         let isOpen = false;
@@ -1572,6 +1593,7 @@ export function startPCM() {
             tabsBar.style.setProperty('--pcm-tab-offset', `translateX(calc(${tabIndex * 100}% + ${tabIndex * 4}px))`);
             Object.keys(tabs).forEach(k => {
                 tabs[k].classList.toggle('active', k === tab);
+                tabs[k].setAttribute('aria-selected', String(k === tab));
                 contents[k].style.display = k === tab ? '' : 'none';
             });
             gearBtn.style.display = tab === 'custom' ? '' : 'none';
@@ -1590,9 +1612,7 @@ export function startPCM() {
         const closeSettings = changed => {
             settingsOpen = false; settingsBtn.classList.remove('active');
             if (changed) {
-                document.getElementById('bc-plugin-btn-group')?.remove();
-                document.getElementById('bc-plugin-panel')?.remove();
-                currentUIState = null; createManagerUI();
+                destroyManagerUI(); createManagerUI();
                 return;
             }
             contentSettings.style.display = 'none';
@@ -1634,86 +1654,56 @@ export function startPCM() {
 
         searchInput.addEventListener('input', () => { searchQuery = searchInput.value; applyFilter(); });
 
-        let closeRebuildTimer = null, closeTransitionHandler = null;
-        const cancelClosedRebuild = () => {
-            if (closeRebuildTimer) _lifecycle.clearTimeout(closeRebuildTimer);
-            closeRebuildTimer = null;
-            if (closeTransitionHandler) panel.removeEventListener('transitionend', closeTransitionHandler);
-            closeTransitionHandler = null;
+        const positionPanel = () => {
+            const gr = floatBtn.getBoundingClientRect();
+            const vw = window.innerWidth, vh = window.innerHeight;
+            const pWidth = Math.min(390, vw - 12);
+            panel.style.width = pWidth + 'px';
+
+            const onLeft = gr.left + gr.width / 2 < vw / 2;
+            let left = onLeft ? gr.right + 12 : gr.left - pWidth - 12;
+            if (left < 6 || left + pWidth > vw - 6) left = (vw - pWidth) / 2; // no room beside the balloon
+
+            const compactViewport = vw <= 480 || vh <= 600;
+            const top = compactViewport ? 6 : Math.max(10, Math.min(gr.top, vh - 200));
+            panel.style.left = left + 'px';
+            panel.style.right = 'auto';
+            panel.style.top = top + 'px';
+            panel.style.maxHeight = (vh - top - (compactViewport ? 6 : 20)) + 'px';
+            panel.style.setProperty('--pcm-origin', `${onLeft ? 'left' : 'right'} ${Math.max(0, gr.top + gr.height / 2 - top)}px`);
         };
-        const finalizeClosedRebuild = () => {
-            if (isOpen || !panel.isConnected) return;
-            cancelClosedRebuild();
-            const groupRect = btnGroup.getBoundingClientRect();
-            activeTab = 'local';
-            searchQuery = ''; filterMode = 'all'; isCustomEditMode = false;
-            if (_docClickHandler) {
-                document.removeEventListener('click', _docClickHandler);
-                _docClickHandler = null;
+
+        // 每次打開都回到預設狀態（本地分頁、無搜尋與篩選），DOM 本身沿用。
+        const resetPanel = () => {
+            searchQuery = ''; searchInput.value = ''; filterMode = 'all';
+            isCustomEditMode = false; gearBtn.classList.remove('active');
+            if (settingsOpen) { settingsReturnTab = 'local'; closeSettings(false); }
+            else switchTab('local');
+        };
+        const removeDialogs = () => MODAL_IDS.forEach(id => document.getElementById(id)?.remove());
+        const setOpen = open => {
+            if (open === isOpen) return;
+            isOpen = open;
+            btnGroup.classList.toggle('is-open', open);
+            if (!open) { panel.classList.remove('show'); removeDialogs(); return; }
+            resetPanel();
+            if (pluginsLoaded && contentLocal.querySelector('.bc-plugin-loading')) {
+                contentLocal.innerHTML = ''; subPlugins.forEach(p => contentLocal.appendChild(buildPluginItem(p, 'local')));
+                updateHeaderSummary();
             }
-            summaryObserver.disconnect();
-            document.getElementById('pcm-add-panel')?.remove();
-            document.getElementById('pcm-delete-panel')?.remove();
-            panel.remove(); btnGroup.remove();
-            currentUIState = null;
-            createManagerUI();
-            const rebuiltGroup = document.getElementById('bc-plugin-btn-group');
-            if (rebuiltGroup) {
-                rebuiltGroup.style.left = Math.max(0, Math.min(window.innerWidth - rebuiltGroup.offsetWidth, groupRect.left)) + 'px';
-                rebuiltGroup.style.top = Math.max(0, Math.min(window.innerHeight - rebuiltGroup.offsetHeight, groupRect.top)) + 'px';
-                rebuiltGroup.style.right = 'auto';
-            }
+            positionPanel();
+            panel.classList.add('show');
         };
-        const closeAndRebuildManager = () => {
-            if (!isOpen) return;
-            isOpen = false;
-            panel.classList.remove('show');
-            document.getElementById('pcm-add-panel')?.remove();
-            document.getElementById('pcm-delete-panel')?.remove();
-            cancelClosedRebuild();
-            closeTransitionHandler = event => {
-                if (event.target !== panel || (event.propertyName !== 'transform' && event.propertyName !== 'opacity')) return;
-                finalizeClosedRebuild();
-            };
-            panel.addEventListener('transitionend', closeTransitionHandler);
-            closeRebuildTimer = _lifecycle.timeout(finalizeClosedRebuild, 460);
-        };
+        closePanel = () => setOpen(false);
 
         floatBtn.addEventListener('click', e => {
-            if (e.target !== floatBtn && e.target !== floatBtn.querySelector('img')) return;
             e.preventDefault(); e.stopPropagation();
-            if (isOpen) {
-                closeAndRebuildManager();
-                return;
-            } else {
-                cancelClosedRebuild();
-                isOpen = true;
-                panel.classList.add('show');
-                // Calculate panel position — always clamped within viewport
-                const gr     = btnGroup.getBoundingClientRect();
-                const vw     = window.innerWidth;
-                const vh     = window.innerHeight;
-                const pWidth = Math.min(390, vw - 12);
-                panel.style.width = pWidth + 'px';
-
-                let left = gr.left - pWidth - 12;
-                if (left < 10) left = Math.max(10, (vw - pWidth) / 2);  // center if no room on left
-                left = Math.max(10, Math.min(vw - pWidth - 10, left));
-
-                const compactViewport = vw <= 480 || vh <= 600;
-                const top = compactViewport ? 6 : Math.max(10, Math.min(gr.top, vh - 200));
-                panel.style.left     = left + 'px';
-                panel.style.right    = 'auto';
-                panel.style.top      = top + 'px';
-                panel.style.maxHeight = (vh - top - (compactViewport ? 6 : 20)) + 'px';
-
-                if (pluginsLoaded && contentLocal.querySelector('.bc-plugin-loading')) {
-                    contentLocal.innerHTML = ''; subPlugins.forEach(p => contentLocal.appendChild(buildPluginItem(p, 'local')));
-                    applyFilter();
-                    updateHeaderSummary();
-                }
-            }
+            setOpen(!isOpen);
         });
+
+        const disposeBalloon = setupBalloon(btnGroup, floatBtn, _lifecycle, () => { if (isOpen) positionPanel(); });
+        applyFloatingBtnVisibility();
+        window.Liko?.__PCMFusamCompat__?.applyButtonOptions?.();
 
         refreshBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); refreshPluginList(); });
         changelogBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); showChangelogModal(); });
@@ -1722,16 +1712,23 @@ export function startPCM() {
         [contentLocal, contentAccount, contentFusam, contentCustom].forEach(c => c.addEventListener('click', e => { handlePluginToggle(e); _lifecycle.timeout(updateHeaderSummary); }));
         updateHeaderSummary();
 
-        if (_docClickHandler) document.removeEventListener('click', _docClickHandler);
-        _docClickHandler = e => {
-            if (!panel.contains(e.target) && !btnGroup.contains(e.target) && isOpen) {
-                closeAndRebuildManager();
-            }
+        const onDocumentClick = e => {
+            if (isOpen && !panel.contains(e.target) && !btnGroup.contains(e.target)) setOpen(false);
         };
-        document.addEventListener('click', _docClickHandler);
+        document.addEventListener('click', onDocumentClick);
+        teardownUI = () => {
+            document.removeEventListener('click', onDocumentClick);
+            summaryObserver.disconnect();
+            disposeBalloon();
+        };
+        updateLoadProgress();
     }
 
     // === Notifications ==========================================
+
+    function notificationHtml(icon, title, message) {
+        return `<div class="pcm-notif-head"><span>${escapeHtml(icon)}</span><strong>${escapeHtml(title)}</strong></div>${message ? `<div class="pcm-notif-body">${escapeHtml(message)}</div>` : ''}`;
+    }
 
     let toggleNotifTimer = null;
     function showToggleNotification(icon, title, message) {
@@ -1740,7 +1737,7 @@ export function startPCM() {
         else { notif = document.createElement("div"); notif.id = "pcm-toggle-notif"; notif.className = "bc-liko-toggle-notification"; document.body.appendChild(notif); }
         const panel = document.getElementById("bc-plugin-panel");
         if (panel) { const r = panel.getBoundingClientRect(); const width = Math.min(250, Math.max(180, panel.clientWidth - 110)); notif.style.top = (r.top + 14) + "px"; notif.style.width = width + "px"; notif.style.left = (r.left + Math.max(58, (panel.clientWidth - width) / 2)) + "px"; notif.style.right = "auto"; }
-        notif.innerHTML = `<div style="display:flex;align-items:center;margin-bottom:2px;"><span style="font-size:16px;margin-right:7px;">${escapeHtml(icon)}</span><strong style="font-size:12px;">${escapeHtml(title)}</strong></div><div style="font-size:11px;opacity:.88;">${escapeHtml(message)}</div>`;
+        notif.innerHTML = notificationHtml(icon, title, message);
         requestAnimationFrame(() => requestAnimationFrame(() => notif.classList.add('show')));
         toggleNotifTimer = _lifecycle.timeout(() => { notif.classList.remove('show'); notif.classList.add('hide'); _lifecycle.timeout(() => notif?.parentNode?.removeChild(notif), 350); }, 1800);
     }
@@ -1774,7 +1771,7 @@ export function startPCM() {
         notif.className = 'bc-liko-system-notification';
         const title = t('previousErrorTitle');
         const message = t('previousErrorMessage', { name: pluginName });
-        notif.innerHTML = `<div style="display:flex;align-items:center;margin-bottom:2px;"><span style="font-size:16px;margin-right:7px;">⚠️</span><strong style="font-size:12px;">${escapeHtml(title)}</strong></div><div style="font-size:11px;opacity:.85;">${escapeHtml(message)}</div>`;
+        notif.innerHTML = notificationHtml('⚠️', title, message);
         const dismiss = () => dismissStackNotification(notif);
         notif.addEventListener('click', dismiss, { once: true });
         getNotificationStack().appendChild(notif);
@@ -1787,7 +1784,7 @@ export function startPCM() {
     function _createSystemNotif(icon, title, message, durationMs = 3500) {
         const notif = document.createElement("div");
         notif.className = "bc-liko-system-notification";
-        notif.innerHTML = `<div style="display:flex;align-items:center;${message ? 'margin-bottom:2px;' : ''}"><span style="font-size:16px;margin-right:7px;">${escapeHtml(icon)}</span><strong style="font-size:12px;">${escapeHtml(title)}</strong></div>${message ? `<div style="font-size:11px;opacity:.85;">${escapeHtml(message)}</div>` : ''}`;
+        notif.innerHTML = notificationHtml(icon, title, message);
         getNotificationStack().appendChild(notif);
         notif.addEventListener('click', () => dismissStackNotification(notif), { once: true });
         requestAnimationFrame(() => requestAnimationFrame(() => notif.classList.add('show')));
@@ -1799,16 +1796,14 @@ export function startPCM() {
     function checkLanguageChange() {
         const cur = getLang();
         if (lastDetectedLanguage !== null && lastDetectedLanguage !== cur) {
-            const eg = document.getElementById("bc-plugin-btn-group");
-            const ep = document.getElementById("bc-plugin-panel");
-            if (eg) eg.remove(); if (ep) ep.remove();
-            currentUIState = null; createManagerUI();
+            destroyManagerUI(); createManagerUI();
         }
         lastDetectedLanguage = cur;
     }
 
     function monitorPageChanges() {
         _lifecycle.interval(() => checkLanguageChange(), 5000);
+        _lifecycle.interval(updateLoadProgress, 150);
         createManagerUI();
     }
 

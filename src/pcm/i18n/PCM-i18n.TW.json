@@ -76,5 +76,7 @@
   "commandUnknown": "請輸入 /pcm help",
   "prefTitle": "- PCM 插件管理器設定 -",
   "prefLocalEnabled": "📱 本地已啟用：{count} 個",
-  "prefAccountEnabled": "☁️ 帳戶已啟用：{count} 個"
+  "prefAccountEnabled": "☁️ 帳戶已啟用：{count} 個",
+  "progressPcm": "PCM 插件加載進度 {done}/{total}",
+  "progressFusam": "FUSAM 加載進度 {done}/{total}"
 }

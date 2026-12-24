@@ -76,5 +76,7 @@
   "commandUnknown": "Saisissez /pcm help",
   "prefTitle": "- Paramètres du gestionnaire PCM -",
   "prefLocalEnabled": "📱 Activés en local : {count}",
-  "prefAccountEnabled": "☁️ Activés sur le compte : {count}"
+  "prefAccountEnabled": "☁️ Activés sur le compte : {count}",
+  "progressPcm": "Plugins PCM chargés {done}/{total}",
+  "progressFusam": "Addons FUSAM chargés {done}/{total}"
 }
