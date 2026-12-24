@@ -21,10 +21,6 @@ export function translatePCM(key, vars = {}, language, global = window) {
   return text.replace(/\{(\w+)\}/g, (match, name) => vars[name] == null ? match : String(vars[name]));
 }
 
-export function getLanguage(global = window) {
+function getLanguage(global = window) {
   return global.Liko?.__Sys_i18n__?.detectLang?.() ?? 'EN';
-}
-
-export function isCJK(global = window) {
-  return ['TW', 'CN'].includes(getLanguage(global));
 }

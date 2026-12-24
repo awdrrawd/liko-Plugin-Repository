@@ -27,7 +27,7 @@ function buildFetchUrls(url) {
         const raw   = `${OWN_REPO_RAW_PREFIX}${rel}`;
         return [pages, cdn, raw];
     }
-    // 外部作者 repo：無法推導 Pages 鏡像，維持 jsDelivr 優先、raw 備援（避免 EBC 429，見 _DEP_BASES）。
+    // 外部作者 repo：無法推導 Pages 鏡像，維持 jsDelivr 優先、raw 備援（避免 EBC 429）。
     const cdn = url.replace(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/, "https://cdn.jsdelivr.net/gh/$1/$2@$3/$4");
     return cdn !== url ? [cdn, url] : [url];
 }
