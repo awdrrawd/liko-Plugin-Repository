@@ -12,7 +12,7 @@
 // @run-at       document-end
 // ==/UserScript==
 
-// AUTO-GENERATED from src/pcm/loader-local-entry.js by scripts/build-pcm.mjs. Do not edit directly.
+// AUTO-GENERATED from src/pcm/loader/loader-local-entry.js by scripts/build-pcm.mjs. Do not edit directly.
 (() => {
   // src/pcm/config.js
   var NETWORK_TIMEOUT_MS = 3e4;
@@ -51,7 +51,7 @@
     return saved !== void 0 && saved !== false && saved !== "off" && saved !== 0;
   }
 
-  // src/pcm/download-queue.js
+  // src/pcm/net/download-queue.js
   var DownloadQueue = class {
     constructor(limit = 3) {
       this.limit = limit;
@@ -90,7 +90,7 @@
   };
   var downloads = new DownloadQueue(3);
 
-  // src/pcm/network.js
+  // src/pcm/net/network.js
   var NetworkTimeoutError = class extends Error {
     constructor(url, timeoutMs) {
       super(`Timeout after ${timeoutMs}ms: ${url}`);
@@ -164,7 +164,7 @@
     return /\/changelog\.html$/i.test(pathname);
   }
 
-  // src/pcm/loader.js
+  // src/pcm/loader/loader.js
   var PATH = "dist/pcm/PCM.js";
   function sourceUrls(localBase) {
     if (localBase) return [new URL(`${PATH}?t=${Date.now()}`, localBase).href];
@@ -251,6 +251,6 @@
     return loader.promise;
   }
 
-  // src/pcm/loader-local-entry.js
+  // src/pcm/loader/loader-local-entry.js
   startLoader({ localBase: "http://localhost:5175/" });
 })();
