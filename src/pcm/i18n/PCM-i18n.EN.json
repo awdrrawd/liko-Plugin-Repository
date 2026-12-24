@@ -76,5 +76,7 @@
   "commandUnknown": "Type /pcm help",
   "prefTitle": "- PCM Plugin Manager Settings -",
   "prefLocalEnabled": "📱 Local enabled: {count}",
-  "prefAccountEnabled": "☁️ Account enabled: {count}"
+  "prefAccountEnabled": "☁️ Account enabled: {count}",
+  "progressPcm": "PCM plugins loaded {done}/{total}",
+  "progressFusam": "FUSAM addons loaded {done}/{total}"
 }

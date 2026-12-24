@@ -34,37 +34,6 @@ export function enableAeeStyleDragScroll(area, lifecycle) {
     }, true);
 }
 
-export function makeDraggable(el) {
-    let startX, startY, startL, startT, dragging = false;
-
-    el.addEventListener('mousedown', e => {
-        if (e.button !== 0 || e.target.closest('button, a')) return;
-        const rect = el.getBoundingClientRect();
-        startX = e.clientX; startY = e.clientY;
-        startL = rect.left;  startT = rect.top;
-        dragging = false;
-        e.preventDefault();
-
-        const onMove = mv => {
-            const dx = mv.clientX - startX, dy = mv.clientY - startY;
-            if (!dragging && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-            dragging = true;
-            el.style.right = 'auto';
-            el.style.animation = 'none';
-            el.style.left = Math.max(0, Math.min(window.innerWidth  - el.offsetWidth,  startL + dx)) + 'px';
-            el.style.top  = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, startT + dy)) + 'px';
-        };
-
-        const onUp = () => {
-            document.removeEventListener('mousemove', onMove);
-            document.removeEventListener('mouseup',   onUp);
-        };
-
-        document.addEventListener('mousemove', onMove);
-        document.addEventListener('mouseup',   onUp);
-    });
-}
-
 export function enableMomentumScroll(container, lifecycle) {
     let pointerId = null, lastY = 0, lastTime = 0, velocity = 0;
     let dragged = false, inertiaFrame = 0, suppressClick = false;

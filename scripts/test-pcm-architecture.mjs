@@ -152,7 +152,9 @@ test('Translation Studio follows the BC_i18n file format', async () => {
   const files = context.exportFiles(two.data, two.namespace, 'EN');
   assert.deepEqual(JSON.parse(JSON.stringify(files)), {'A-i18n.EN.json': {k: 'a'}, 'B-i18n.EN.json': {k: 'b'}});
 
-  const existing = context.parseTranslationFile('DDT-i18n.js', await readFile(new URL('../Plugins/Translation/DDT-i18n.js', import.meta.url), 'utf8'));
-  assert.equal(existing.namespace, 'DDT');
-  assert(Object.keys(existing.entries).length > 0);
+  for (const name of ['DDT', 'MAT', 'MPL', 'Prank']) {
+    const existing = context.parseTranslationFile(`${name}-i18n.js`, await readFile(new URL(`../Plugins/Translation/${name}-i18n.js`, import.meta.url), 'utf8'));
+    assert.equal(existing.namespace, name);
+    assert(Object.keys(existing.entries).length > 0, name);
+  }
 });

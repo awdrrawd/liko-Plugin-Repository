@@ -76,5 +76,7 @@
   "commandUnknown": "Введите /pcm help",
   "prefTitle": "- Настройки менеджера плагинов PCM -",
   "prefLocalEnabled": "📱 Включено локально: {count}",
-  "prefAccountEnabled": "☁️ Включено в аккаунте: {count}"
+  "prefAccountEnabled": "☁️ Включено в аккаунте: {count}",
+  "progressPcm": "Загружено плагинов PCM {done}/{total}",
+  "progressFusam": "Загружено дополнений FUSAM {done}/{total}"
 }
