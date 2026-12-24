@@ -32,6 +32,12 @@ A browser-based tool for translating BC plugin dictionaries — no setup, no bui
 5. Click **Export JSON** to download the finished translation file, then submit it as a pull request to the relevant plugin repository.
    點擊「匯出 JSON」下載完成的翻譯檔,再提交 Pull Request 到對應的插件儲存庫。
 
+## Dictionary format 字庫格式
+
+The tool follows `Plugins/expand/BC_i18n.js`: one flat `NS-i18n.LANG.json` file per language. Export leaves out untranslated keys so the engine falls back to English. Existing `register()` `.js` dictionaries can still be loaded.
+
+本工具以 `Plugins/expand/BC_i18n.js` 的格式為準：每個語言一份扁平的 `NS-i18n.LANG.json`。匯出時不寫入未翻譯的 key，讓引擎退回英文。舊式以 `register()` 寫成的 `.js` 字庫仍可讀取。
+
 ## Notes 補充說明
 
 - All processing happens client-side in your browser — no data is uploaded anywhere.

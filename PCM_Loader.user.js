@@ -2,7 +2,7 @@
 // @name           Liko - Plugin Collection Manager-Loader
 // @name:zh        Liko的插件管理器-Loader
 // @namespace      https://github.com/awdrrawd/liko-Plugin-Repository
-// @version        1.5.2
+// @version        1.5.3
 // @description    Liko's Plugin Collection Manager
 // @author         Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -13,6 +13,7 @@
 // @downloadURL    https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js
 // @supportURL     https://github.com/awdrrawd/liko-Plugin-Repository/issues
 // @run-at         document-end
+// @homepageURL    https://github.com/awdrrawd/liko-Plugin-Repository
 // ==/UserScript==
 
 // AUTO-GENERATED from src/pcm/loader/loader-entry.js by scripts/build-pcm.mjs. Do not edit directly.

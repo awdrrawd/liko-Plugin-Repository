@@ -485,12 +485,10 @@ export function startPCM() {
         });
     }
     function getRuntimeText(runtime) {
-        if (runtime.reloadRequired) return isCJK() ? '已停用，重新整理後生效' : 'Disabled · reload required';
+        if (runtime.reloadRequired) return t('statusReloadRequired');
         if (runtime.status === 'failed') return t('pluginLoadFailedReload');
-        const labels = isCJK()
-            ? { loading: '載入中…', loaded: '已載入', delegated: '由 FUSAM 載入' }
-            : { loading: 'Loading…', loaded: 'Loaded', delegated: 'Handled by FUSAM' };
-        return labels[runtime.status] || '';
+        const keys = { loading: 'statusLoading', loaded: 'statusLoaded', delegated: 'statusDelegated' };
+        return keys[runtime.status] ? t(keys[runtime.status]) : '';
     }
     function installPCMReadOnlyApi() {
         window.Liko.PCMApi = Object.freeze({
@@ -1774,10 +1772,8 @@ export function startPCM() {
         const notif = document.createElement('div');
         notif.id = 'pcm-previous-error-notif';
         notif.className = 'bc-liko-system-notification';
-        const title = isCJK() ? '上次插件錯誤' : 'Previous plugin error';
-        const message = isCJK()
-            ? `上次 ${pluginName} 插件發生錯誤；若仍持續發生，建議暫時停用。`
-            : `${pluginName} reported an error last time. If it continues, consider disabling it.`;
+        const title = t('previousErrorTitle');
+        const message = t('previousErrorMessage', { name: pluginName });
         notif.innerHTML = `<div style="display:flex;align-items:center;margin-bottom:2px;"><span style="font-size:16px;margin-right:7px;">⚠️</span><strong style="font-size:12px;">${escapeHtml(title)}</strong></div><div style="font-size:11px;opacity:.85;">${escapeHtml(message)}</div>`;
         const dismiss = () => dismissStackNotification(notif);
         notif.addEventListener('click', dismiss, { once: true });
@@ -1820,12 +1816,11 @@ export function startPCM() {
 
     function handle_PCM_Command(text) {
         const sub = String(text || "").trim().split(/\s+/)[0]?.toLowerCase() || "help";
-        const zhMode = isCJK();
         const send = (msg) => { try { ChatRoomMessage({ Type: "LocalMessage", Sender: Player.MemberNumber, Content: `<font color="#885CB0">[PCM] ${msg}</font>`, Timeout: 60000 }); } catch(e) { pcmWarnOnce('local-message', 'PCM 本地提示訊息送出失敗：', e); } };
         if (sub === "help" || !sub) {
             send(t('shortLoaded'));
         } else if (sub === "list") {
-            let list = "🔌 " + (zhMode ? "可用插件：" : "Available plugins:") + "\n\n";
+            let list = "🔌 " + t('commandListTitle') + "\n\n";
             subPlugins.forEach(p => {
                 const on = isTriStatePlugin(p) ? (p.state !== "off" ? "✅" : "⭕") : (p.enabled ? "✅" : "⭕");
                 const info = getPluginAdditionalInfo(p);
@@ -1833,7 +1828,7 @@ export function startPCM() {
             });
             send(list);
         } else {
-            send(zhMode ? "請輸入 /pcm help" : "Type /pcm help");
+            send(t('commandUnknown'));
         }
     }
 
@@ -1874,9 +1869,9 @@ export function startPCM() {
             DrawCharacter(Player, 50, 50, 0.9);
             DrawButton(1815, 75, 90, 90, "", "White", "Icons/Exit.png");
             MainCanvas.textAlign = "left";
-            DrawText(isCJK() ? "- PCM 插件管理器設定 -" : "- PCM Plugin Manager Settings -", 500, 125, "Black", "Gray");
-            DrawText(isCJK() ? `📱 本地已啟用：${subPlugins.filter(p => isPluginEnabled(p)).length} 個` : `📱 Local enabled: ${subPlugins.filter(p => isPluginEnabled(p)).length}`, 500, 280, "Black", "Gray");
-            DrawText(isCJK() ? `☁️ 帳戶已啟用：${subPlugins.filter(p => isPluginEnabledInAccount(p)).length} 個` : `☁️ Account enabled: ${subPlugins.filter(p => isPluginEnabledInAccount(p)).length}`, 500, 355, "Black", "Gray");
+            DrawText(t('prefTitle'), 500, 125, "Black", "Gray");
+            DrawText(t('prefLocalEnabled', { count: subPlugins.filter(p => isPluginEnabled(p)).length }), 500, 280, "Black", "Gray");
+            DrawText(t('prefAccountEnabled', { count: subPlugins.filter(p => isPluginEnabledInAccount(p)).length }), 500, 355, "Black", "Gray");
             DrawText(t('hideBalloon'), 500, 440, "Black", "Gray");
             [['mainHall', 'hideMainHall'], ['preference', 'hidePreference'], ['informationSheet', 'hideInformationSheet']].forEach(([key, label], i) => {
                 const x = 500 + i * 370;

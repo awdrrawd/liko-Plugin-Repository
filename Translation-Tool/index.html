@@ -399,15 +399,11 @@
         const parsed = settled.filter(x => x.status === 'fulfilled').map(x => x.value).filter(Boolean);
         const failed = settled.length - parsed.length;
         if (!parsed.length) throw new Error('找到了檔案，但無法辨識其中的 BC_i18n 字庫');
-        state.data = {};
         state.files = files;
         state.dirty.clear();
-        for (const result of parsed) {
-          state.namespace = result.namespace || state.namespace;
-          for (const [key, langs] of Object.entries(result.entries)) {
-            state.data[key] = Object.assign(state.data[key] || {}, langs);
-          }
-        }
+        const merged = mergeDictionaries(parsed);
+        state.namespace = merged.namespace;
+        state.data = merged.data;
         populateLanguages();
         render();
         const langs = getLanguages();
@@ -423,9 +419,13 @@
       if (/\.json$/i.test(name)) {
         const obj = JSON.parse(text);
         const code = languageFromName(name);
+        const namespace = namespaceFromName(name);
         const entries = {};
-        for (const [key, value] of Object.entries(obj)) entries[key] = typeof value === 'object' ? value : { [code]: String(value ?? '') };
-        return { namespace: state.namespace, entries };
+        for (const [key, value] of Object.entries(obj)) {
+          if (namespace && typeof value !== 'string') throw new Error(`${name}: "${key}" must be a string`);
+          entries[key] = typeof value === 'object' ? value : { [code]: String(value ?? '') };
+        }
+        return { namespace: namespace || state.namespace, entries };
       }
       const code = languageFromName(name);
       const variables = collectObjectVariables(text);
@@ -460,19 +460,6 @@
 
       // FCM-style compact packs register a generated T variable; V is its source.
       if (!calls.length && variables.V) calls.push({ namespace: state.namespace, group: state.namespace, entries: wrapFlatLanguage(variables.V, code) });
-
-      // Bundled PCM keeps its dictionary as a named ESM export, with no runtime
-      // register() call in the data file. Parse the literal without executing it.
-      if (!calls.length) {
-        const named = /\bexport\s+const\s+([A-Za-z_$][\w$]*_STRINGS)\s*=/.exec(text);
-        const entries = named && variables[named[1]];
-        if (entries && Object.keys(entries).length && Object.values(entries).every(langs =>
-          langs && typeof langs === 'object' && !Array.isArray(langs) &&
-          Object.values(langs).every(value => typeof value === 'string'))) {
-          const namespace = named[1].replace(/_STRINGS$/, '');
-          calls.push({namespace, group: namespace, entries});
-        }
-      }
 
       // LCE uses an ES-module default export instead of BC_i18n.register().
       if (!calls.length) {
@@ -676,9 +663,45 @@
       return result;
     }
 
+    // Same aliases as normalizeLang() in Plugins/expand/BC_i18n.js.
     function languageFromName(name) {
-      const match = name.toUpperCase().match(/(?:^|[._-])(TW|CN|EN|JA|JP|KO|KR|DE|FR|ES|RU|UA|VI)(?:[._-]|$)/);
-      return match ? match[1].replace('JP', 'JA').replace('KR', 'KO') : 'NEW';
+      const standard = name.match(/-i18n\.([a-z]{2,3})\.(?:json|js)$/i);
+      const loose = name.toUpperCase().match(/(?:^|[._-])(TW|CN|EN|JA|JP|KO|KR|DE|FR|ES|RU|UA|VI)(?:[._-]|$)/);
+      const code = (standard?.[1] || loose?.[1] || 'NEW').toUpperCase();
+      return { JP: 'JA', KR: 'KO', UK: 'UA', UKR: 'UA', ZH: 'TW' }[code] || code;
+    }
+
+    function namespaceFromName(name) {
+      return name.match(/^(.+)-i18n(?:\.[a-z]{2,3})?\.(?:json|js)$/i)?.[1] || '';
+    }
+
+    // Files of one namespace merge by key. Several namespaces keep separate "NS/key" rows.
+    function mergeDictionaries(parsed) {
+      const namespaces = [...new Set(parsed.map(result => result.namespace))];
+      const data = {};
+      for (const result of parsed) {
+        for (const [key, langs] of Object.entries(result.entries)) {
+          const id = namespaces.length > 1 ? `${result.namespace}/${key}` : key;
+          data[id] = Object.assign(data[id] || {}, langs);
+        }
+      }
+      return { namespace: namespaces.length > 1 ? namespaces : namespaces[0], data };
+    }
+
+    // One NS-i18n.LANG.json per namespace. Blank strings are left out so that
+    // BC_i18n falls back to EN instead of showing an empty label.
+    function exportFiles(data, namespace, lang) {
+      const several = Array.isArray(namespace);
+      const files = {};
+      for (const [id, langs] of Object.entries(data)) {
+        const value = String(langs[lang] ?? '');
+        if (!value.trim()) continue;
+        const slash = several ? id.indexOf('/') : -1;
+        const ns = several ? id.slice(0, slash) : namespace;
+        const file = `${ns}-i18n.${lang}.json`;
+        (files[file] || (files[file] = {}))[id.slice(slash + 1)] = value;
+      }
+      return files;
     }
 
     function getLanguages() {
@@ -802,15 +825,17 @@
     function exportJson() {
       const lang = els.targetLang.value;
       if (!lang || !Object.keys(state.data).length) return setStatusKey('nothingToExport', {}, 'error');
-      const output = {};
-      for (const [key, langs] of Object.entries(state.data)) output[key] = String(langs[lang] ?? '');
-      const blob = new Blob([JSON.stringify(output, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `${state.namespace}-i18n.${lang}.json`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      setStatusKey('exported', { file: link.download }, 'ok');
+      const files = Object.entries(exportFiles(state.data, state.namespace, lang));
+      if (!files.length) return setStatusKey('nothingToExport', {}, 'error');
+      for (const [name, output] of files) {
+        const blob = new Blob([JSON.stringify(output, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+      setStatusKey('exported', { file: files.map(([name]) => name).join(', ') }, 'ok');
     }
 
     function escapeHtml(value) {

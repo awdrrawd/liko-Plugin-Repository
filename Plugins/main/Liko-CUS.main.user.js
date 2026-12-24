@@ -3,15 +3,16 @@
 // @name:zh        Liko的聊天室左右介面交換
 // @namespace      https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL     https://github.com/awdrrawd/liko-Plugin-Repository
-// @version        0.1
+// @version        0.1.1
 // @description    Chatroom UI Swap: chat log on the left, characters on the right
 // @description:zh 聊天室左右介面交換：左側聊天訊息、右側人物。手動開關。
 // @author         Likolisu
 // @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant          none
-// @require        https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @run-at         document-end
+// @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko-CUS.main.user.js
+// @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko-CUS.main.user.js
 // ==/UserScript==
 
 (function () {
@@ -24,7 +25,7 @@
     window.Liko.CUS = window.Liko.CUS ?? {};
     if (window.Liko.CUS.version) return;
 
-    const MOD_VER = '0.1';
+    const MOD_VER = '0.1.1';
     window.Liko.CUS.version = MOD_VER;
 
     const modApi = bcModSdk.registerMod({

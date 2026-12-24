@@ -3,14 +3,13 @@
 // @name:zh        牽引補丁
 // @namespace      https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL     https://github.com/awdrrawd/liko-Plugin-Repository
-// @version        0.17
+// @version        0.18
 // @description    Fix some Leash failures
 // @description:zh 修復部分牽引失敗的錯誤，新增雙向牽引防抖機制
 // @author         likolisu
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @grant          none
-// @require        https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @run-at         document-end
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HLF.user.js
 // @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HLF.user.js
@@ -18,7 +17,7 @@
 
 (function () {
     window.Liko = window.Liko ?? {};
-    const MOD_VERSION = "0.17";
+    const MOD_VERSION = "0.18";
 
     // ============================================
     // Liko.HLF 命名空間 / 開關設定

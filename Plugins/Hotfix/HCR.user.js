@@ -3,7 +3,7 @@
 // @name:zh      熱修 - 製作物品的擴充物品資產保護 
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      0.1.5
+// @version      0.1.6
 // @description  Preserves crafted items while extension assets are unavailable and restores them after the assets load.
 // @description:zh 在擴充資產尚未載入時保留 Craft 物品，並於資產載入後自動恢復使用。
 // @author       Likolisu
@@ -11,7 +11,6 @@
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @run-at       document-start
-// @require      https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HCR.user.js
 // @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/Hotfix/HCR.user.js
 // ==/UserScript==
@@ -22,7 +21,7 @@
     window.Liko = window.Liko ?? {};
     if (window.Liko.HCR) return;
 
-    const MOD_VERSION = "0.1.5";
+    const MOD_VERSION = "0.1.6";
     const TAG = "🐈‍⬛ [HCR]";
     const SLOT_COUNT = 200;
     const BACKUP_ROOT = "HCR";

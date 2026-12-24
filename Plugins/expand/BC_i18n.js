@@ -8,8 +8,9 @@
 // @author         Likolisu
 // @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
-// @require        https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/bcmodsdk.js
 // @grant          none
+// @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/expand/BC_i18n.js
+// @updateURL    https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/expand/BC_i18n.js
 // ==/UserScript==
 
 // 統一多語引擎：window.Liko.__Sys_i18n__（介面字串）+ __Sys_L10N__（聊天在地化）。用法見 README-bc-i18n.md
