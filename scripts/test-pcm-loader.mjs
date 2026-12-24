@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {build} from 'esbuild';
 import {pcmBrowser} from './helpers/pcm-browser.mjs';
 import {PCM_VERSION} from '../src/pcm/release.js';
-import {startLoader} from '../src/pcm/loader.js';
+import {startLoader} from '../src/pcm/loader/loader.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const code = '/* bundled PCM __PCMStartup__ */';
@@ -181,7 +181,7 @@ test('a failing early plugin or broken settings never block PCM', async t => {
 });
 
 const coreBuild = await build({
-  stdin: {contents: "export {startPCM} from './src/pcm/compat/core.js';", resolveDir: process.cwd()},
+  stdin: {contents: "export {startPCM} from './src/pcm/core/core.js';", resolveDir: process.cwd()},
   bundle: true, write: false, format: 'iife', globalName: 'PCMTest', target: ['es2022'],
 });
 const realCore = coreBuild.outputFiles[0].text;

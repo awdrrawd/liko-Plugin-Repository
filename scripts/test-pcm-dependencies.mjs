@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {DependencyLoader} from '../src/pcm/dependencies.js';
+import vm from 'node:vm';
+import {build} from 'esbuild';
+import {DependencyLoader} from '../src/pcm/core/dependencies.js';
 
 const global = {
   bcModSdk: {registerMod() {}},
@@ -9,13 +11,12 @@ const global = {
     __Sys_Toast__: {}, __Sys_ColorAPI__: {}, __Sys_ChatRoomButtons__: {},
   },
 };
-const loader = new DependencyLoader({global, documentRef: {}});
 let calls = 0;
-loader.load = async path => {
-  assert.equal(path, 'expand/BC_i18n.js');
+const loader = new DependencyLoader({global, documentRef: {}, installI18n: async () => {
   calls++;
   global.Liko.__Sys_Flags__ = {ensure() {}, renderLabel() {}};
-};
+}});
+loader.load = async path => assert.fail(`unexpected download: ${path}`);
 await Promise.all([loader.ensureCore(), loader.ensureCore()]);
 assert.equal(calls, 1, 'old i18n without flags reloads once across simultaneous callers');
 await loader.ensureCore();
@@ -34,4 +35,26 @@ const request = {name: 'retry', relativePath: 'retry.js', ready: () => available
 await assert.rejects(loader.ensure(request), /offline/);
 await loader.ensure(request);
 assert.equal(attempts, 2, 'failed download permits a later retry');
+// The real bundle must install the engine by itself, without downloading it.
+const bundle = await build({
+  stdin: {contents: "export {DependencyLoader} from './src/pcm/core/dependencies.js';", resolveDir: process.cwd()},
+  bundle: true, write: false, format: 'iife', globalName: 'Test', target: ['es2022'],
+});
+const sandbox = {
+  console: {log() {}, warn() {}}, document: {}, setTimeout, clearTimeout, AbortController,
+  fetch: async () => { throw new Error('offline'); },
+  bcModSdk: {registerMod() {}},
+  Liko: {__Sys_Toast__: {}, __Sys_ColorAPI__: {}, __Sys_ChatRoomButtons__: {}},
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(bundle.outputFiles[0].text, sandbox);
+assert.equal(sandbox.Liko.__Sys_i18n__, undefined, 'loading the bundle alone has no side effects');
+await new sandbox.Test.DependencyLoader().ensureCore();
+for (const name of ['__Sys_i18n__', '__Sys_L10N__', '__Sys_Flags__']) assert(sandbox.Liko[name], name);
+
+const sdkLess = new DependencyLoader({global: {Liko: {}}, documentRef: {}});
+sdkLess.load = async path => assert.fail(`unexpected download: ${path}`);
+await assert.rejects(sdkLess.ensureCore(), /bcModSdk/);
+
 console.log('PCM dependency tests passed: service readiness, concurrent deduplication, reload and retry.');

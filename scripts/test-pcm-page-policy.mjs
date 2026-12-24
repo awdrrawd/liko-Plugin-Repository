@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {isChangelogPage} from '../src/pcm/page-policy.js';
-import {startLoader} from '../src/pcm/loader.js';
+import {startLoader} from '../src/pcm/loader/loader.js';
 
 test('changelog exclusion follows the document path across release directories', () => {
   for (const path of ['/changelog.html', '/R123/changelog.html?v=2#latest', '/R123/Changelog.HTML']) {

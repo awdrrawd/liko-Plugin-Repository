@@ -5,10 +5,10 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import vm from 'node:vm';
-import {Lifecycle} from '../src/pcm/lifecycle.js';
+import {Lifecycle} from '../src/pcm/core/lifecycle.js';
 import {PCM_STRINGS} from '../src/pcm/i18n/PCM-i18n.js';
 import {registerPCMTranslations, translatePCM} from '../src/pcm/i18n/index.js';
-import {normalizeManifest} from '../src/pcm/manifest.js';
+import {normalizeManifest} from '../src/pcm/plugins/manifest.js';
 import {repositoryFile, withLocalVersion} from './lib/plugin-versions.mjs';
 import * as release from '../src/pcm/release.js';
 
@@ -97,9 +97,11 @@ test('the release bundle holds the production core and its one dictionary', asyn
   const result = await build({entryPoints: ['src/pcm/entry.js'], bundle: true, write: false,
     metafile: true, format: 'esm', target: ['es2022']});
   const files = Object.keys(result.metafile.inputs);
-  for (const path of ['compat/core.js', 'dependencies.js', 'lifecycle.js', 'manifest.js', 'i18n/PCM-i18n.js']) {
+  for (const path of ['core/core.js', 'core/dependencies.js', 'core/lifecycle.js', 'plugins/manifest.js', 'plugins/sources.js',
+    'ui/badge.js', 'ui/scroll.js', 'ui/styles.js', 'i18n/PCM-i18n.js']) {
     assert(files.includes(`src/pcm/${path}`));
   }
+  assert(files.includes('Plugins/expand/BC_i18n.js'), 'the canonical engine is bundled directly');
   assert(!result.outputFiles[0].text.includes('Translation/PCM-i18n.js'));
   await assert.rejects(access(new URL('../Plugins/Translation/PCM-i18n.js', import.meta.url)), {code: 'ENOENT'});
 });

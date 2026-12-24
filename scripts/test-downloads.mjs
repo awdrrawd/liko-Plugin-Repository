@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DownloadQueue} from '../src/pcm/download-queue.js';
-import {fetchText} from '../src/pcm/network.js';
+import {DownloadQueue} from '../src/pcm/net/download-queue.js';
+import {fetchText} from '../src/pcm/net/network.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 

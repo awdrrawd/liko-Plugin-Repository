@@ -2,7 +2,15 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync('src/pcm/compat/core.js', 'utf8');
+const source = fs.readFileSync('src/pcm/core/core.js', 'utf8');
+
+const sources = fs.readFileSync('src/pcm/plugins/sources.js', 'utf8');
+
+function extractExport(name) {
+    const start = sources.indexOf('export function ' + name + '(');
+    assert.notEqual(start, -1, `${name} not found`);
+    return sources.slice(start + 'export '.length, sources.indexOf('\n}', start) + 2);
+}
 
 function extract(name, prefix = '    function ') {
     const start = source.indexOf(prefix + name + '(');
@@ -27,7 +35,7 @@ const ctx = vm.createContext({
     },
 });
 vm.runInContext([
-    extract('makeLoadFailure'),
+    extractExport('makeLoadFailure'),
     extract('rememberPluginError'),
     extract('tryFetch', '    async function '),
 ].join('\n'), ctx);

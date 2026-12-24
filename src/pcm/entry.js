@@ -1,3 +1,3 @@
-import {startPCM} from './compat/core.js';
+import {startPCM} from './core/core.js';
 
 await startPCM();

@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {withLocalVersion} from './lib/plugin-versions.mjs';
-import {normalizeManifest} from '../src/pcm/manifest.js';
+import {normalizeManifest} from '../src/pcm/plugins/manifest.js';
 import {PCM_VERSION} from '../src/pcm/release.js';
 import {validateRepository} from './validate-repository.mjs';
 
