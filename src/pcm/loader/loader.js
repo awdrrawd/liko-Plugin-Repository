@@ -1,6 +1,6 @@
-import {fetchText, isJavaScriptText} from './network.js';
-import {EARLY_BOOT, getRepositoryBases, isEarlyBootEnabled, SETTINGS_KEY} from './config.js';
-import {isChangelogPage} from './page-policy.js';
+import {fetchText, isJavaScriptText} from '../net/network.js';
+import {EARLY_BOOT, getRepositoryBases, isEarlyBootEnabled, SETTINGS_KEY} from '../config.js';
+import {isChangelogPage} from '../page-policy.js';
 
 const PATH = 'dist/pcm/PCM.js';
 

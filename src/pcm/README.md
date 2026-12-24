@@ -1,27 +1,58 @@
 # PCM runtime and release pipeline
 
-PCM has one production implementation: `compat/core.js` exports `startPCM()`, and
+PCM has one production implementation: `core/core.js` exports `startPCM()`, and
 `entry.js` builds it into the single ESM release `dist/pcm/PCM.js`.
 Do not edit generated files.
 
-## Source ownership
+## Source layout
 
-- `release.js`: canonical PCM and loader version numbers.
-- `userscripts.json`: userscript metadata templates and output paths.
-- `compat/core.js`: production application, UI and plugin orchestration.
-- `dependencies.js`: required SDK readiness and optional service capability checks.
-- `lifecycle.js`: owned timers, listeners, cleanup and cancellable sleeps.
-- `manifest.js`: validation shared by the production core and catalog build.
-- `network.js` / `download-queue.js`: streamed downloads and the three-request FIFO limit.
-- `config.js`: storage keys, timeouts and repository source policies.
-- `i18n/PCM-i18n.js`: the only PCM dictionary, including English and all translations.
-- `i18n/index.js`: registration and fallback when the translation engine is unavailable.
-- `loader.js`: the common production/local bootstrap.
+```
+src/pcm/
+  entry.js              ESM release entry (dist/pcm/PCM.js)
+  release.js            canonical PCM and loader version numbers
+  config.js             storage keys, timeouts, repository sources, EARLY_BOOT
+  page-policy.js        pages PCM must not run on (shared by loader and core)
+  userscripts.json      userscript metadata templates and output paths
+  core/
+    core.js             production application, UI and plugin orchestration
+    dependencies.js     required SDK readiness and optional service checks
+    lifecycle.js        owned timers, listeners, cleanup and cancellable sleeps
+  loader/
+    loader.js           common production/local bootstrap
+    loader-entry.js     production userscript entry
+    loader-local-entry.js  local test userscript entry
+  plugins/
+    manifest.js         validation shared by the core and the catalog build
+    fusam-compat.js     compatibility layer for FUSAM addons
+    sources.js          candidate URLs, load type and failure details
+  ui/
+    badge.js            PCM user handshake and character badge
+    scroll.js           drag and momentum scrolling
+    styles.js           manager stylesheet
+  net/
+    network.js          streamed downloads with timeouts
+    download-queue.js   three-request FIFO limit
+  i18n/
+    PCM-i18n.js         the only PCM dictionary, English and all translations
+    index.js            registration and fallback without the translation engine
+```
+
+Place new files by responsibility; only `entry.js` and files shared across folders
+belong at the top level.
 
 The PCM dictionary is bundled into the release. There is no deployed PCM dictionary
 in `Plugins/Translation` and no extra runtime dictionary fetch. Other plugins retain
-their own translation files. `BC_i18n.js` remains the shared external language/flag
-engine, with capabilities checked by `DependencyLoader` before the core initializes.
+their own translation files.
+
+The language/flag engine is bundled from `Plugins/expand/BC_i18n.js`, its only source.
+Do not copy it into `src/pcm`. After editing it, `npm run build` (or CI on push to
+`main`) updates `dist/pcm/PCM.js`. `DependencyLoader` installs the bundled engine only
+when the page does not already provide the required APIs.
+
+ModSDK comes from the game: BC loads `Scripts/lib/bcmodsdk.min.js` in `index.html`.
+PCM requires `window.bcModSdk` and fails startup without it; it does not download or
+bundle its own copy. `Plugins/expand/bcmodsdk.js` stays for the userscripts that
+`@require` it.
 
 ## Startup and fallback
 
@@ -56,7 +87,7 @@ workflow. All output paths and userscript metadata come from source files, so
 existing generated artifacts are not needed to rebuild.
 
 For PCM-only changes, `npm run build:pcm` generates the bundle and both
-loader userscripts. Configure the local URL in `loader-local-entry.js`, then rebuild.
+loader userscripts. Configure the local URL in `loader/loader-local-entry.js`, then rebuild.
 Existing installation URLs are preserved.
 
 Run `npm run test:pcm` for download, startup, dependency, lifecycle, translation,

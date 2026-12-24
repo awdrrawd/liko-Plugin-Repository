@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync('src/pcm/compat/core.js', 'utf8');
+const source = fs.readFileSync('src/pcm/core/core.js', 'utf8');
 const ctx = vm.createContext({ window: {location:{href:'https://example.test/'}}, CurrentScreen:'Login', Player:{MemberNumber:1}, getCurrentViewingCharacter:()=>({MemberNumber:1}), floatingButtonHidden:{} });
 for (const name of ['readFloatingButtonHidden','shouldShowUI']) {
     const start=source.indexOf('    function '+name+'(');

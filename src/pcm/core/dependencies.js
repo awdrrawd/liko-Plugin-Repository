@@ -1,19 +1,25 @@
-import {getRepositoryBases} from './config.js';
-import {fetchFirstText, isJavaScriptText} from './network.js';
+import {getRepositoryBases} from '../config.js';
+import {fetchFirstText, isJavaScriptText} from '../net/network.js';
 
 const SERVICE_LOADS_KEY = '__PCMServiceLoads__';
 
+// Bundled from the canonical engine on every build, so there is no second copy to sync.
+// esbuild inlines this import and runs the engine only when it is actually called.
+const installBundledI18n = () => import('../../../Plugins/expand/BC_i18n.js');
+
 export class DependencyLoader {
-  constructor({global = window, documentRef = document} = {}) {
+  constructor({global = window, documentRef = document, installI18n = installBundledI18n} = {}) {
     this.global = global;
     this.document = documentRef;
+    this.installI18n = installI18n;
     this.loads = global[SERVICE_LOADS_KEY] ??= new Map();
   }
 
-  ensure({name, relativePath, ready}) {
+  // Services are downloaded from relativePath unless they supply a bundled install().
+  ensure({name, relativePath, ready, install = () => this.load(relativePath)}) {
     if (ready()) return Promise.resolve(true);
     if (this.loads.has(name)) return this.loads.get(name);
-    const promise = this.load(relativePath)
+    const promise = install()
       .then(() => {
         if (!ready()) throw new Error(`${name} loaded without exposing its expected API`);
         return true;
@@ -43,14 +49,12 @@ export class DependencyLoader {
 
   async ensureCore() {
     // SDK readiness is required; optional services may use built-in UI fallbacks.
-    await this.ensure({
-      name: 'bcmodsdk',
-      relativePath: 'expand/bcmodsdk.js',
-      ready: () => Boolean(this.global.bcModSdk?.registerMod),
-    });
+    // The game loads ModSDK itself (Scripts/lib/bcmodsdk.min.js), so PCM neither
+    // downloads nor bundles a second copy that could conflict with the game's version.
+    if (!this.global.bcModSdk?.registerMod) throw new Error('Game ModSDK (window.bcModSdk) is unavailable');
     await this.ensure({
       name: 'i18n',
-      relativePath: 'expand/BC_i18n.js',
+      install: this.installI18n,
       ready: () => {
         const liko = this.global.Liko;
         return typeof liko?.__Sys_i18n__?.ensure === 'function'

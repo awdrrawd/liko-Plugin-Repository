@@ -7,9 +7,10 @@ import {pcmBrowser} from './helpers/pcm-browser.mjs';
 import {EARLY_BOOT} from '../src/pcm/config.js';
 
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
-const source = await readFile('src/pcm/compat/core.js', 'utf8');
+const source = await readFile('src/pcm/core/core.js', 'utf8');
+const styles = await readFile('src/pcm/ui/styles.js', 'utf8');
 const bundle = await build({
-  stdin: {contents: "export {startPCM} from './src/pcm/compat/core.js';", resolveDir: process.cwd()},
+  stdin: {contents: "export {startPCM} from './src/pcm/core/core.js';", resolveDir: process.cwd()},
   bundle: true, write: false, format: 'iife', globalName: 'PCMTest', target: ['es2022'],
 });
 
@@ -103,6 +104,6 @@ test('early-boot entries match manifest.json', async () => {
 
 test('settings controls pin their font size against the game root size', () => {
   for (const selector of ['fusam-link', 'settings-done', 'language-trigger', 'language-option']) {
-    assert.match(source, new RegExp(`\\.bc-plugin-${selector} \\{ font-size:\\d+px;`), selector);
+    assert.match(styles, new RegExp(`\\.bc-plugin-${selector} \\{ font-size:\\d+px;`), selector);
   }
 });

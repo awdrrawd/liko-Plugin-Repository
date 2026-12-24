@@ -1,4 +1,4 @@
-import {NETWORK_TIMEOUT_MS} from './config.js';
+import {NETWORK_TIMEOUT_MS} from '../config.js';
 import {downloads} from './download-queue.js';
 
 export class NetworkTimeoutError extends Error {

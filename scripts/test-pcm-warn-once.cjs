@@ -2,7 +2,8 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync('src/pcm/compat/core.js', 'utf8');
+const source = fs.readFileSync('src/pcm/core/core.js', 'utf8');
+const badgeSource = fs.readFileSync('src/pcm/ui/badge.js', 'utf8');
 
 function extract(name, prefix = '    function ') {
     const start = source.indexOf(prefix + name + '(');
@@ -68,7 +69,7 @@ const forbidden = {
     loadAccountConfig: /function loadAccountConfig\(\)[^\n]*/,
 };
 for (const [name, re] of Object.entries(forbidden)) {
-    const block = source.match(re)?.[0];
+    const block = (source.match(re) || badgeSource.match(re))?.[0];
     assert.ok(block, `${name} not found`);
     assert.doesNotMatch(block, /catch\s*\(\s*\w+\s*\)\s*\{\s*\}/, `${name} 的 catch 不能是空的`);
 }
@@ -76,6 +77,6 @@ const handlers = source.match(/const _onPluginWindowError[\s\S]*?addEventListene
 assert.doesNotMatch(handlers, /catch\s*\(\s*\w+\s*\)\s*\{\s*\}/, '全域 error / unhandledrejection 處理器的 catch 不能是空的');
 
 // 8. 非 PCM 訊息要在 try 之外就返回，常態路徑不經過 catch
-assert.match(source, /function parsePCMMessage\(data, deferred = false\) \{[^\n]*\n[^\n]*\n        if \(data\?\.Type !== "Hidden"/);
+assert.match(badgeSource, /function parsePCMMessage\(data, deferred = false\) \{[^\n]*\n[^\n]*\n        if \(data\?\.Type !== "Hidden"/);
 
 console.log('PCM error visibility is throttled and preserved.');
