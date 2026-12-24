@@ -4,7 +4,7 @@
 
 # Plugin Collection Manager（PCM）
 
-[![PCM](https://img.shields.io/badge/PCM-v2.2.6-9F7AEA?style=for-the-badge)](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
+[![PCM](https://img.shields.io/badge/PCM-v2.2.7-9F7AEA?style=for-the-badge)](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
 [![License](https://img.shields.io/badge/License-MIT-C084FC?style=for-the-badge)](LICENSE)
 
 集中安裝、啟用與管理 Bondage Club 插件。建議優先使用 PCM；也保留書籤、控制台及單獨安裝方式。
@@ -53,7 +53,7 @@ import(`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=$
 
 | 插件 | 功能介紹 | 版本 | 連結 |
 |---|---|---:|---|
-| ✨ **Liko的俱樂部擴充(測試)**<br><sub>Liko's Club Expansion(test)</sub><br>`Liko-LCE` | 以WCE為基底合併幾個小型插件功能，並提供美化登入介面與帳號記憶功能 | 持續更新 | [安裝](https://cdn.jsdelivr.net/gh/awdrrawd/BC-LCE@main/dist/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-LCE) |
+| ✨ **Liko的俱樂部擴充(測試)**<br><sub>Liko's Club Expansion(test)</sub><br>`Liko-LCE` | 以WCE為基底合併幾個小型插件功能，並提供美化登入介面與帳號記憶功能 | 持續更新 | [安裝](https://awdrrawd.github.io/BC-LCE/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-LCE) |
 | 🐈‍⬛ **Liko的外觀編輯拓展(測試中)**<br><sub>Liko's Appearance editing extension(testing)</sub><br>`Liko-AEE` | 更強大的編輯器，並且支援更多的服裝編輯(測試中) | 持續更新 | [安裝](https://awdrrawd.github.io/BC-AEE/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-AEE/tree/main) |
 | 💗 **Liko的熱情回應**<br><sub>Liko's Responsive Reactions</sub><br>`Liko-Responsive` | 依互動、高潮、趣味與房間事件，自動執行文字、動作、表情與特殊動畫回應。 | 持續更新 | [安裝](https://awdrrawd.github.io/BC-Responsive/dist/main.js) · [專案網站](https://github.com/awdrrawd/BC-Responsive) |
 | 🌸 **繁戀如花 ─繽紛─**<br><sub>Abundantia Florum ─Chromatica─</sub><br>`Liko-AFC` | 更多戀人，如百花盛放的愛情篇章，並搭載可延展的戀人鎖機制。 | 持續更新 | [安裝](https://awdrrawd.github.io/BC-AFC/assets/main.js) · [專案網站](https://github.com/awdrrawd/BC-AFC) |

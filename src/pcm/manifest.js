@@ -46,14 +46,3 @@ export function normalizePlugin(raw, seen = new Set()) {
     reason: null,
   };
 }
-
-export function applySavedSettings(plugins, settings) {
-  return plugins.map(plugin => {
-    const saved = settings[plugin.id];
-    const next = {...plugin};
-    if (plugin.altUrl) next.state = saved !== undefined ? saved : 'off';
-    else next.enabled = saved !== undefined ? Boolean(saved) : false;
-    if (settings[`${plugin.id}_customIcon`]) next.customIcon = settings[`${plugin.id}_customIcon`];
-    return next;
-  });
-}

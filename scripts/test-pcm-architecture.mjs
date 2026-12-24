@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, access} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import vm from 'node:vm';
@@ -62,13 +63,14 @@ test('one dictionary supplies every English fallback, placeholders and delayed r
 });
 
 test('local versions resolve consistently across Pages/raw/CDN and reject foreign or escaping URLs', () => {
-  const rel = 'Plugins/main/Liko%20-%20Plugin%20Collection%20Manager.main.user.js';
+  const rel = 'Plugins/main/Liko%20-%20CHE.main.user.js';
+  const expected = readFileSync(new URL(`../${decodeURIComponent(rel)}`, import.meta.url), 'utf8').match(/^\/\/\s*@version\s+(\S+)/m)[1];
   const urls = [
     `https://awdrrawd.github.io/liko-Plugin-Repository/${rel}?v=1`,
     `https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/main/${rel}`,
     `https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/${rel}`,
   ];
-  for (const url of urls) assert.equal(withLocalVersion({url, version: 'old'}, root).version, release.PCM_VERSION);
+  for (const url of urls) assert.equal(withLocalVersion({url, version: 'old'}, root).version, expected);
   for (const url of [
     'https://other.github.io/liko-Plugin-Repository/plugin.js',
     'https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/other/plugin.js',
@@ -91,20 +93,14 @@ test('catalog and runtime share validation rules and generated versions match lo
   }
 });
 
-test('both release formats bundle the same production core, translations and services', async () => {
-  const inputs = [];
-  for (const entry of ['entry.js', 'classic-entry.js']) {
-    const result = await build({entryPoints: [`src/pcm/${entry}`], bundle: true, write: false,
-      metafile: true, format: entry === 'entry.js' ? 'esm' : 'iife', target: ['es2022']});
-    const files = Object.keys(result.metafile.inputs).filter(path => path !== `src/pcm/${entry}`).sort();
-    for (const path of ['compat/core.js', 'dependencies.js', 'lifecycle.js', 'manifest.js', 'i18n/PCM-i18n.js']) {
-      assert(files.includes(`src/pcm/${path}`));
-    }
-    assert(files.every(path => !path.includes('/experimental/')));
-    assert(!result.outputFiles[0].text.includes('Translation/PCM-i18n.js'));
-    inputs.push(files);
+test('the release bundle holds the production core and its one dictionary', async () => {
+  const result = await build({entryPoints: ['src/pcm/entry.js'], bundle: true, write: false,
+    metafile: true, format: 'esm', target: ['es2022']});
+  const files = Object.keys(result.metafile.inputs);
+  for (const path of ['compat/core.js', 'dependencies.js', 'lifecycle.js', 'manifest.js', 'i18n/PCM-i18n.js']) {
+    assert(files.includes(`src/pcm/${path}`));
   }
-  assert.deepEqual(inputs[0], inputs[1]);
+  assert(!result.outputFiles[0].text.includes('Translation/PCM-i18n.js'));
   await assert.rejects(access(new URL('../Plugins/Translation/PCM-i18n.js', import.meta.url)), {code: 'ENOENT'});
 });
 
@@ -117,10 +113,6 @@ test('userscript metadata and generated README use the canonical release version
   }
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   assert(readme.includes(`PCM-v${release.PCM_VERSION}-`));
-});
-
-test('retained prototypes still resolve their imports without entering production builds', async () => {
-  await build({entryPoints: ['src/pcm/experimental/app.js'], bundle: true, write: false, format: 'esm', target: ['es2022']});
 });
 
 test('Translation Studio reads the sole ESM dictionary and still reads deployed plugin dictionaries', async () => {

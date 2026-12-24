@@ -2,7 +2,7 @@ import {fetchText as downloadText} from '../network.js';
 import {downloads} from '../download-queue.js';
 
 import {PCM_VERSION} from '../release.js';
-import {getPluginListUrls, NETWORK_TIMEOUT_MS} from '../config.js';
+import {EARLY_BOOT, getPluginListUrls, isEarlyBootEnabled, NETWORK_TIMEOUT_MS, SETTINGS_KEY} from '../config.js';
 import {DependencyLoader} from '../dependencies.js';
 import {Lifecycle} from '../lifecycle.js';
 import {normalizeManifest} from '../manifest.js';
@@ -88,7 +88,6 @@ export function startPCM() {
     let pcmBadgeImage = null, pcmImageLoaded = false;
     const hoveredCharacters = new Set(), characterDrawPositions = new Map();
     let cachedViewingCharacter = null, lastCharacterCheck = 0;
-    let lastScreenCheck = null, lastScreenCheckTime = 0;
     const CHARACTER_CACHE_TIME = 500;
 
     function cleanupLegacyOnlineSettings() {
@@ -233,7 +232,7 @@ export function startPCM() {
         sh('ServerInit', 1, (args, next) => { const r = next(args); bindPCMSocketListener(); return r; });
         sh('CommonSetScreen', 1, (args, next) => {
             const r = next(args);
-            try { lastScreenCheck = null; lastScreenCheckTime = 0; cachedViewingCharacter = null; lastCharacterCheck = 0; currentUIState = null; checkLanguageChange(); createManagerUI(); if (!localLoadStarted) loadLocalPluginsPhase(); if (!accountLoadStarted) loadAccountPluginsPhase(); } catch(e) { pcmWarnOnce('set-screen-refresh', '切換畫面後更新 PCM 介面／載入階段失敗：', e); }
+            try { cachedViewingCharacter = null; lastCharacterCheck = 0; currentUIState = null; checkLanguageChange(); createManagerUI(); if (!localLoadStarted) loadLocalPluginsPhase(); if (!accountLoadStarted) loadAccountPluginsPhase(); } catch(e) { pcmWarnOnce('set-screen-refresh', '切換畫面後更新 PCM 介面／載入階段失敗：', e); }
             return r;
         });
         let _lastBcxState = false;
@@ -241,7 +240,7 @@ export function startPCM() {
             const r = next(args);
             try {
                 const cur = (window.bcx?.inBcxSubscreen?.() ?? false) || (window.LITTLISH_CLUB?.inModSubscreen?.() ?? false);
-                if (currentUIState !== shouldShowUI() || cur !== _lastBcxState) { _lastBcxState = cur; lastScreenCheck = null; lastScreenCheckTime = 0; currentUIState = null; createManagerUI(); }
+                if (currentUIState !== shouldShowUI() || cur !== _lastBcxState) { _lastBcxState = cur; currentUIState = null; createManagerUI(); }
             } catch(e) { pcmWarnOnce('game-run-ui-check', 'PCM 畫面狀態檢查失敗：', e); }
             return r;
         });
@@ -258,12 +257,6 @@ export function startPCM() {
             });
             // 載入時若已在房內（不會再觸發 ChatRoomSync/MemberJoin），廣播一發要求在場所有人回應
             sendPCMInitialization(true);
-            if (typeof modApi.onUnload === 'function') modApi.onUnload(() => {
-                _lifecycle.dispose();
-                try { ServerSocket.off("ChatRoomMessage", parsePCMMessage); } catch(e) { pcmWarnOnce('pcm-socket-unbind', '解除 PCM 監聽器失敗：', e); }
-                if (_lifecycle.mousemoveHandler) { document.removeEventListener("mousemove", _lifecycle.mousemoveHandler); _lifecycle.mousemoveHandler = null; }
-                hoveredCharacters.clear(); characterDrawPositions.clear();
-            });
         };
         wait();
     }
@@ -278,10 +271,10 @@ export function startPCM() {
 
     // === 設定存取 ================================================
     let saveTimer;
-    function saveSettings(s) { _lifecycle.clearTimeout(saveTimer); saveTimer = _lifecycle.timeout(() => localStorage.setItem("BC_PluginManager_Settings", JSON.stringify(s)), 100); }
+    function saveSettings(s) { _lifecycle.clearTimeout(saveTimer); saveTimer = _lifecycle.timeout(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)), 100); }
     function loadSettings() {
         try {
-            const parsed = JSON.parse(localStorage.getItem("BC_PluginManager_Settings") || "{}");
+            const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
             return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
         } catch(e) {
             console.warn("🐈‍⬛ [PCM] ⚠️ 本機設定已損壞，改用預設設定：", e);
@@ -341,85 +334,24 @@ export function startPCM() {
     function loadAccountConfig() { try { const raw = Player?.ExtensionSettings?.PCMConfig; if (!raw) return {}; return typeof raw === 'object' ? raw : JSON.parse(raw) || {}; } catch(e) { pcmWarnOnce('account-config-read', '帳號設定（PCMConfig）已損壞，改用預設值：', e); return {}; } }
     function saveAccountConfig(cfg) { try { if (!Player?.ExtensionSettings) return; Player.ExtensionSettings.PCMConfig = JSON.stringify(cfg); ServerPlayerExtensionSettingsSync("PCMConfig"); } catch(e) { console.warn('🐈‍⬛ [PCM] ⚠️ 帳號設定同步失敗，變更可能不會保存：', e); } }
 
-    // ============================================================
-    // === 插件腳本快取（僅 JsDelivr）============================
-    // ============================================================
+    // === 舊快取清理 ==============================================
+    // PCM 不再把插件與本體原始碼存進 localStorage，啟動時清掉舊版留下的資料。
+    // pcm_p_<id> 是更早期「每個插件一筆」的格式。
+    function cleanupObsoleteCaches() {
+        try {
+            const keys = ['pcm_plugin_cache', 'pcm_main_cache'];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key?.startsWith('pcm_p_')) keys.push(key);
+            }
+            keys.forEach(key => localStorage.removeItem(key));
+        } catch(e) { pcmWarnOnce('obsolete-cache-cleanup', '清除舊版快取失敗：', e); }
+    }
+    cleanupObsoleteCaches();
 
-    // 舊版每個插件各開一筆 localStorage（pcm_p_<id>），插件一多就是一堆零散 key。
-    // 改成單一 key 存一個 { id: code } 物件，一次讀寫即可。
-    const PLUGIN_CACHE_KEY    = 'pcm_plugin_cache';
-    const PLUGIN_CACHE_PREFIX = 'pcm_p_'; // 僅供 migrateOldPluginCache() 掃描舊 key 用
-
-    function isJsDelivrUrl(url) { return typeof url === 'string' && url.includes('cdn.jsdelivr.net'); }
-    // 自家 Pages 鏡像也視為「CDN 來源」，primary 落在 jsDelivr/Pages 時才啟用本地快取當救援
-    //（raw 本身即時，無快取延遲要救）。
-    function isOwnPagesUrl(url) { return typeof url === 'string' && url.includes('awdrrawd.github.io/liko-Plugin-Repository'); }
+    // === 自家 repo 網址 ==========================================
     const OWN_REPO_RAW_PREFIX   = "https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/main/";
     const OWN_REPO_PAGES_PREFIX = "https://awdrrawd.github.io/liko-Plugin-Repository/";
-
-    // 快取只當「網路全掛時的救援」，只需要「有沒有救援可用」，不需要寫入時間
-    // （原本存的 time 從沒被讀過，純粹佔位，直接拿掉）。
-    let _pluginCacheStore = null;
-    function loadPluginCacheStore() {
-        if (_pluginCacheStore) return _pluginCacheStore;
-        try { _pluginCacheStore = JSON.parse(localStorage.getItem(PLUGIN_CACHE_KEY) || '{}') || {}; }
-        catch(e) { pcmWarnOnce('plugin-cache-read', '插件快取已損壞，已視為空快取：', e); _pluginCacheStore = {}; }
-        migrateOldPluginCache(_pluginCacheStore);
-        return _pluginCacheStore;
-    }
-    function savePluginCacheStore() {
-        try {
-            let serialized = JSON.stringify(_pluginCacheStore);
-            if (serialized.length > 3500000) {
-                const removable = Object.entries(_pluginCacheStore)
-                    .filter(([, value]) => value && typeof value === 'object')
-                    .sort((a, b) => (a[1].lastSuccessAt || a[1].cachedAt || 0) - (b[1].lastSuccessAt || b[1].cachedAt || 0));
-                while (serialized.length > 3500000 && removable.length) {
-                    delete _pluginCacheStore[removable.shift()[0]];
-                    serialized = JSON.stringify(_pluginCacheStore);
-                }
-            }
-            localStorage.setItem(PLUGIN_CACHE_KEY, serialized);
-        } catch(e) { console.warn('🐈‍⬛ [PCM] ⚠️ 插件快取寫入失敗：', e); }
-    }
-    // 一次性把舊版分散的 pcm_p_<id> key 併進新的單一物件，併完就刪舊 key，之後不會再跑。
-    function migrateOldPluginCache(store) {
-        try {
-            const oldKeys = [];
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith(PLUGIN_CACHE_PREFIX)) oldKeys.push(k);
-            }
-            if (!oldKeys.length) return;
-            for (const k of oldKeys) {
-                try {
-                    const id = k.slice(PLUGIN_CACHE_PREFIX.length);
-                    const raw = JSON.parse(localStorage.getItem(k) || 'null');
-                    const code = typeof raw === 'string' ? raw : raw?.code;
-                    if (code && !store[id]) store[id] = code;
-                } catch(e) {}
-                localStorage.removeItem(k);
-            }
-            localStorage.setItem(PLUGIN_CACHE_KEY, JSON.stringify(store));
-        } catch(e) {}
-    }
-    function getCachedPluginCode(cacheKey, legacyId) {
-        const store = loadPluginCacheStore();
-        const entry = store[cacheKey] ?? store[legacyId];
-        return typeof entry === 'string' ? entry : (entry?.code || null);
-    }
-    function hashPluginCode(code) {
-        let hash = 2166136261;
-        for (let i = 0; i < code.length; i++) hash = Math.imul(hash ^ code.charCodeAt(i), 16777619);
-        return (hash >>> 0).toString(36);
-    }
-    function setCachedPluginCode(cacheKey, legacyId, code, url, distribution) {
-        const store = loadPluginCacheStore();
-        store[cacheKey] = { code, url, distribution, hash: hashPluginCode(code), cachedAt: Date.now(), lastSuccessAt: Date.now() };
-        if (legacyId !== cacheKey && Object.prototype.hasOwnProperty.call(store, legacyId)) delete store[legacyId];
-        savePluginCacheStore();
-    }
-
 
     // === JSON 快取（SWR）=======================================
 
@@ -517,13 +449,8 @@ export function startPCM() {
         btn?.classList.add('spinning');
         showNotification("↻", t('refreshTitle'), t('refreshing'));
 
-        // 清除所有本機快取：Loader 快取的 Main 腳本、Plugins.json 清單快取、插件程式碼快取（單一 key）
-        try {
-            localStorage.removeItem('pcm_main_cache');
-            localStorage.removeItem(JSON_CACHE_KEY);
-            localStorage.removeItem(PLUGIN_CACHE_KEY);
-            _pluginCacheStore = {};
-        } catch(e) {}
+        // 清除 Plugins.json 清單快取
+        try { localStorage.removeItem(JSON_CACHE_KEY); } catch(e) {}
 
         const data = await fetchJSONFromNetwork();
         if (data) { processPluginData(data); refreshPluginListUI(); showNotification("✅", t('refreshTitle'), t('refreshDone')); }
@@ -568,7 +495,6 @@ export function startPCM() {
     function isPluginEnabledInAccount(p) { const v = accountPluginSettings[p.id]; return v !== undefined && v !== 0 && v !== "off"; }
     function getPluginState(p, source) { return (source === 'account' ? accountPluginSettings[p.id] : p.state) || "off"; }
     function isPluginEnabledForSource(p, source) { return source === 'account' ? isPluginEnabledInAccount(p) : isPluginEnabled(p); }
-    function getPluginLoadSource(p) { return isPluginEnabled(p) ? 'local' : 'account'; }
     function getActivePluginUrl(p, source = 'local') {
         if (p.altUrl && getPluginState(p, source) === "beta") return p.altUrl;
         return p.url;
@@ -653,7 +579,7 @@ export function startPCM() {
         const previous = pluginRuntime.get(id) || { status: 'idle' };
         const next = { ...previous, ...patch };
         if (patch.status === 'loading' && !next.startedAt) next.startedAt = Date.now();
-        if ((patch.status === 'loaded' || patch.status === 'cached' || patch.status === 'failed' || patch.status === 'delegated') && !next.settledAt) {
+        if ((patch.status === 'loaded' || patch.status === 'failed' || patch.status === 'delegated') && !next.settledAt) {
             next.settledAt = Date.now();
             if (next.startedAt) next.durationMs = next.settledAt - next.startedAt;
         }
@@ -661,7 +587,7 @@ export function startPCM() {
         const fusamCompat = window.Liko?.__PCMFusamCompat__;
         if (fusamCompat?.isOwned?.()) {
             const status = next.status === 'loading' ? 'loading'
-                : (next.status === 'loaded' || next.status === 'cached') ? 'loaded'
+                : next.status === 'loaded' ? 'loaded'
                     : next.status === 'failed' ? 'error' : 'missing';
             fusamCompat.setAddonState(id, {
                 distribution: next.source === 'fusam' ? (next.distribution || 'stable')
@@ -681,15 +607,18 @@ export function startPCM() {
             item.classList.toggle('runtime-warning', !!next.postLoadError);
             const label = item.querySelector('.bc-plugin-runtime-status');
             if (label) {
-                const labels = isCJK()
-                    ? { loading: '載入中…', loaded: '已載入', cached: '已從快取救援', failed: '載入失敗', delegated: '由 FUSAM 載入' }
-                    : { loading: 'Loading…', loaded: 'Loaded', cached: 'Recovered from cache', failed: 'Load failed', delegated: 'Handled by FUSAM' };
-                label.textContent = next.reloadRequired
-                    ? (isCJK() ? '已停用，重新整理後生效' : 'Disabled · reload required')
-                    : (labels[next.status] || '');
+                label.textContent = getRuntimeText(next);
                 label.setAttribute('data-status', next.reloadRequired ? 'reload' : next.status);
             }
         });
+    }
+    function getRuntimeText(runtime) {
+        if (runtime.reloadRequired) return isCJK() ? '已停用，重新整理後生效' : 'Disabled · reload required';
+        if (runtime.status === 'failed') return t('pluginLoadFailedReload');
+        const labels = isCJK()
+            ? { loading: '載入中…', loaded: '已載入', delegated: '由 FUSAM 載入' }
+            : { loading: 'Loading…', loaded: 'Loaded', delegated: 'Handled by FUSAM' };
+        return labels[runtime.status] || '';
     }
     function installPCMReadOnlyApi() {
         window.Liko.PCMApi = Object.freeze({
@@ -738,7 +667,7 @@ export function startPCM() {
         return null;
     }
     function _handlePluginRuntimeError(id, err) {
-        // 只記錄、不強制標記失敗 —— 初次載入已成功，晚發錯誤不代表整支不能用，重試與否交給使用者。
+        // 只記錄、不強制標記失敗 —— 初次載入已成功，晚發錯誤不代表整支不能用。
         const plugin = subPlugins.find(p => p.id === id) || customPlugins.find(p => p.id === id);
         console.error(`🐈‍⬛ [PCM] ⚠️ 插件執行期錯誤 [${plugin ? getPluginName(plugin) : id}]:`, err);
         rememberPluginError(id, err, 'runtime');
@@ -852,30 +781,7 @@ export function startPCM() {
                 registerPluginSource(id, url);
                 return true;
             }
-            catch(e) {
-                console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (direct import):`, e);
-                attempts.push({ url, error: e });
-                // 後備：部分來源對 .js 回傳錯誤 Content-Type，dynamic import() 的 MIME 檢查比
-                // <script src> 嚴格會拒載。自己 fetch 文字、用正確 MIME 包成 Blob URL 再 import。
-                let blobUrl;
-                try {
-                    const { res, text } = await fetchTextWithTimeout(url, { cache: 'no-store' });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    let code = text;
-                    if (!code || code.trimStart().startsWith('<')) throw new Error('Invalid content');
-                    const sourceTag = `liko-plugin://${id}`;
-                    code += `\n//# sourceURL=${sourceTag}`; // blob 沒有真實檔名，自行加註供錯誤歸因比對
-                    blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-                    await import(blobUrl);
-                    registerPluginSource(id, url, sourceTag);
-                    return true;
-                } catch(e2) {
-                    console.warn(`🐈‍⬛ [PCM] ⚠️ ${url} (blob import):`, e2);
-                    attempts.push({ url: `${url} (blob)`, error: e2 });
-                } finally {
-                    if (blobUrl) URL.revokeObjectURL(blobUrl);
-                }
-            }
+            catch(e) { console.warn(`🐈‍⬛ [PCM] ⚠️ ${url}:`, e); attempts.push({ url, error: e }); }
         }
         return false;
     }
@@ -905,6 +811,8 @@ export function startPCM() {
 
     function loadSubPlugin(plugin, source = 'local') {
         if (loadedPlugins.has(plugin.id)) return Promise.resolve();
+        // 同一頁面不重試：瀏覽器可能記住失敗的 import()，半途出錯的腳本也可能留下掛鉤。
+        if (failedPlugins.has(plugin.id)) return Promise.reject(new Error(`Plugin ${plugin.id} failed earlier; reload required`));
         const existing = pluginLoadPromises.get(plugin.id);
         if (existing) return existing;
 
@@ -953,94 +861,42 @@ export function startPCM() {
         const rawUrl   = isCustom ? plugin.url : getActivePluginUrl(plugin, source);
         const loadType = getLoadType(plugin);
         const isAltUrl = !isCustom && plugin.altUrl && rawUrl === plugin.altUrl;
-        const distribution = isAltUrl ? 'beta' : (isCustom ? 'custom' : 'stable');
-        const cacheKey = `${plugin.id}|${distribution}|${rawUrl}`;
-        const cachedCode = getCachedPluginCode(cacheKey, plugin.id);
         const mirrorUrl = isAltUrl ? (plugin.altMirrorUrl || plugin.mirrorUrl) : plugin.mirrorUrl;
 
-        // mod / scr 不進 fetch+eval / localStorage 快取，交給瀏覽器 HTTP cache（模組無法安全地
-        // 存純文字重放，scr 本來就讓瀏覽器直接載）。
+        const urls = buildAllFetchUrls(rawUrl, mirrorUrl);
+        const attempts = [];
         if (loadType === 'mod' || loadType === 'scr') {
-            const urls = buildAllFetchUrls(rawUrl, mirrorUrl);
-            const attempts = [];
             const ok = loadType === 'mod'
                 ? await tryImportModule(urls, plugin.id, attempts)
                 : await tryLoadScriptTag(urls, plugin.id, attempts);
-            if (!ok) {
-                const failure = makeLoadFailure(`All ${loadType} URLs failed`, attempts);
-                failedPlugins.add(plugin.id);
-                setPluginRuntime(plugin.id, { status: 'failed', error: `All ${loadType} URLs failed`, errorDetail: failure.detail });
-                rememberPluginError(plugin.id, failure, 'load');
-                showPluginRetryBtn(plugin.id);
-            showLoadNotification("❌", t('pluginLoadFailed', { name: getPluginName(plugin) }), t('pluginLoadRetry'));
-                throw failure;
-            }
-            loadedPlugins.add(plugin.id); failedPlugins.delete(plugin.id);
+            if (!ok) throw markLoadFailed(plugin, `All ${loadType} URLs failed`, attempts);
+            loadedPlugins.add(plugin.id);
             setPluginRuntime(plugin.id, { status: 'loaded', loadType, loadedUrl: rawUrl });
-            hidePluginRetryBtn(plugin.id);
             return;
         }
 
-        const urls    = buildAllFetchUrls(rawUrl, mirrorUrl);
-        const primary = urls[0];
-        const useCache = isJsDelivrUrl(primary) || isOwnPagesUrl(primary);
-        const oldCache = useCache ? cachedCode : null; // 先留著當救援，成功前絕不覆蓋
-
-        const attempts = [];
         const code = await tryFetch(urls, attempts);
         if (code) {
             try {
                 injectScript(plugin.id, code);
-                loadedPlugins.add(plugin.id); failedPlugins.delete(plugin.id);
-                setPluginRuntime(plugin.id, { status: 'loaded', loadType, loadedUrl: primary });
-                hidePluginRetryBtn(plugin.id);
-                if (useCache) setCachedPluginCode(cacheKey, plugin.id, code, rawUrl, distribution); // 注入成功才覆蓋快取
+                loadedPlugins.add(plugin.id);
+                setPluginRuntime(plugin.id, { status: 'loaded', loadType, loadedUrl: urls[0] });
                 return;
             } catch(e) {
-                console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 新版執行失敗，改用舊版快取：`, e);
-                attempts.push({ url: primary, error: e });
+                console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 執行失敗：`, e);
+                attempts.push({ url: urls[0], error: e });
             }
         }
+        throw markLoadFailed(plugin, 'All URLs failed', attempts);
+    }
 
-        // 下載失敗，或下載到的新版執行出錯 → 退回舊版快取救援
-        if (oldCache) {
-            try {
-                injectScript(plugin.id, oldCache);
-                loadedPlugins.add(plugin.id); failedPlugins.delete(plugin.id);
-                setPluginRuntime(plugin.id, { status: 'cached', loadType, loadedUrl: primary });
-                hidePluginRetryBtn(plugin.id);
-                console.log(`🐈‍⬛ [PCM] ⚡ ${plugin.name} from cache (fallback)`);
-                return;
-            } catch(e) {
-                // 舊版也壞了，繼續往下走失敗流程；保留實際錯誤供最後的失敗訊息使用
-                console.warn(`🐈‍⬛ [PCM] ⚠️ ${plugin.name} 舊版快取也執行失敗：`, e);
-                attempts.push({ url: `${primary} (cache)`, error: e });
-            }
-        }
-
+    function markLoadFailed(plugin, message, attempts) {
+        const failure = makeLoadFailure(message, attempts);
         failedPlugins.add(plugin.id);
-        const failure = makeLoadFailure('All URLs failed', attempts);
-        setPluginRuntime(plugin.id, { status: 'failed', error: 'All URLs failed', errorDetail: failure.detail });
+        setPluginRuntime(plugin.id, { status: 'failed', error: message, errorDetail: failure.detail });
         rememberPluginError(plugin.id, failure, 'load');
-        showPluginRetryBtn(plugin.id);
-            showLoadNotification("❌", t('pluginLoadFailed', { name: getPluginName(plugin) }), t('pluginLoadRetry'));
-        throw failure;
-    }
-
-    function showPluginRetryBtn(pluginId, targetItem = null) {
-        const item = targetItem || document.querySelector(`.bc-plugin-item[data-plugin-id="${CSS.escape(pluginId)}"]`);
-        if (!item || item.querySelector('.bc-plugin-retry-btn')) return;
-        const btn = document.createElement('button');
-        btn.className = 'bc-plugin-retry-btn';
-        btn.textContent = '↺';
-        btn.title = t('pluginLoadRetry');
-        btn.setAttribute('data-retry-id', pluginId);
-        item.appendChild(btn); item.classList.add('failed');
-    }
-
-    function hidePluginRetryBtn(pluginId) {
-        document.querySelector(`[data-retry-id="${CSS.escape(pluginId)}"]`)?.remove();
-        document.querySelector(`.bc-plugin-item[data-plugin-id="${CSS.escape(pluginId)}"]`)?.classList.remove('failed');
+        showLoadNotification("❌", t('pluginLoadFailed', { name: getPluginName(plugin) }), t('pluginLoadFailedReload'));
+        return failure;
     }
 
     async function runPluginBatch(plugins, source = 'local') {
@@ -1086,7 +942,7 @@ export function startPCM() {
         if (localPhasePromise) await localPhasePromise;
         if (_lifecycle.disposed) { accountLoadStarted = false; return; }
 
-        const pending = subPlugins.filter(p => isPluginEnabledInAccount(p) && !loadedPlugins.has(p.id) && !pluginLoadPromises.has(p.id));
+        const pending = subPlugins.filter(p => isPluginEnabledInAccount(p) && !loadedPlugins.has(p.id) && !failedPlugins.has(p.id) && !pluginLoadPromises.has(p.id));
         await runPluginBatch(pending, 'account');
     }
 
@@ -1125,7 +981,9 @@ export function startPCM() {
                 if (filterMode === 'disabled') pass = !(src === 'account' ? isPluginEnabledInAccount(plugin) : ((src === 'custom' || src === 'fusam') ? plugin.enabled : isPluginEnabled(plugin)));
 
                 if (pass && q) {
-                    pass = [plugin.id, plugin.name, plugin.en_name, plugin.description, plugin.en_description]
+                    // FUSAM 的 id 帶 "fusam:" 前綴，且名稱可能是 { en, cn } 物件。
+                    const names = plugin.name && typeof plugin.name === 'object' ? Object.values(plugin.name) : [plugin.name, plugin.en_name];
+                    pass = [plugin.fusamId || plugin.id, ...names]
                         .some(s => s && String(s).toLowerCase().includes(q));
                 }
                 item.style.display = pass ? '' : 'none';
@@ -1258,7 +1116,6 @@ export function startPCM() {
         .bc-plugin-desc { font-size:11px; color:#a0a9c0; margin:3px 0 0; line-height:1.4; }
         .bc-plugin-runtime-status { display:block; min-height:13px; margin-top:3px; color:#a0a9c0; font-size:9px; }
         .bc-plugin-runtime-status[data-status="loaded"] { color:#82d6a1; }
-        .bc-plugin-runtime-status[data-status="cached"] { color:#f3c67a; }
         .bc-plugin-runtime-status[data-status="failed"] { color:#ff9292; }
         .bc-plugin-runtime-status[data-status="reload"] { color:#f3c67a; }
 
@@ -1288,16 +1145,10 @@ export function startPCM() {
         .bc-plugin-fusam-channel[data-state="beta"] { color:#fff; border-color:#f0aa64; background:linear-gradient(135deg,#a96627,#d98b3f); }
         .bc-plugin-fusam-channel[data-state="dev"] { color:#fff; border-color:#ee78a8; background:linear-gradient(135deg,#9d3766,#ce5489); }
 
-        .bc-plugin-retry-btn { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:38px; height:38px; background:rgba(32,18,45,0.92); border:1px solid rgba(255,80,80,0.65); border-radius:50%; cursor:pointer; font-size:19px; color:#ff9b9b; display:flex; align-items:center; justify-content:center; transition:background .2s,color .2s,box-shadow .2s,transform .2s; z-index:4; padding:0; box-shadow:0 4px 14px rgba(0,0,0,.38); }
-        .bc-plugin-retry-btn:hover { background:rgba(112,35,55,0.96); color:#fff; box-shadow:0 5px 18px rgba(255,80,80,.28); transform:translate(-50%,-50%) rotate(180deg); }
 
         .bc-plugin-delete-btn { position:absolute; inset:0; width:100%; height:100%; background:rgba(20,10,10,0.55); border:none; border-radius:12px; cursor:pointer; font-size:22px; color:#ff8080; display:flex; align-items:center; justify-content:center; transition:background .2s; z-index:4; padding:0; }
         .bc-plugin-delete-btn:hover { background:rgba(180,30,30,0.65); }
 
-        .bc-plugin-add-item { display:flex; align-items:center; justify-content:center; min-height:60px; cursor:pointer; background:rgba(127,83,205,0.05); border:1px dashed rgba(127,83,205,0.3); }
-        .bc-plugin-add-item:hover { background:rgba(127,83,205,0.12); border-color:rgba(167,139,250,0.5); }
-        .bc-plugin-add-icon { font-size:28px; opacity:.6; transition:opacity .2s; }
-        .bc-plugin-add-item:hover .bc-plugin-add-icon { opacity:1; }
 
         .bc-plugin-loading { text-align:center; padding:40px 20px; color:#a0a9c0; font-size:14px; }
         .bc-plugin-loading::after { content:''; display:block; width:28px; height:28px; margin:14px auto 0; border:3px solid rgba(127,83,205,0.3); border-top-color:#A78BFA; border-radius:50%; animation:pcm-spin .8s linear infinite; }
@@ -1318,6 +1169,8 @@ export function startPCM() {
         @media (max-height:600px) { .bc-plugin-content{max-height:160px;} }
 
         /* PCM mobile settings UI */
+        /* R135 起 <html> 帶有很大的遊戲字級，PCM 的根元素與控制項需自行指定。 */
+        .bc-plugin-panel, .bc-plugin-btn-group { font-size:12px; }
         .bc-plugin-panel { width:min(390px,calc(100vw - 16px)); max-width:none; max-height:calc(100dvh - 16px); min-height:0; background:rgba(21,19,35,.96); border-color:rgba(204,190,255,.16); border-radius:28px; box-shadow:0 26px 80px rgba(0,0,0,.55); backdrop-filter:blur(22px); }
         .bc-plugin-header { padding:16px 16px 10px; text-align:left; background:linear-gradient(155deg,rgba(117,68,223,.42),rgba(25,22,42,.28)); border-bottom:1px solid rgba(204,190,255,.12); overflow:visible; }
         .bc-plugin-header::before { display:none; }
@@ -1367,32 +1220,32 @@ export function startPCM() {
         .bc-plugin-fusam { min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#aaa3be; }
         .bc-plugin-fusam h4 { margin:0; color:#fff; font-size:15px; }
         .bc-plugin-fusam p { margin:0; max-width:310px; font-size:11px; line-height:1.6; }
-        .bc-plugin-fusam-link { padding:10px 15px; border:1px solid rgba(190,165,255,.32); border-radius:12px; color:#fff; background:linear-gradient(135deg,rgba(154,108,255,.38),rgba(92,65,155,.5)); text-decoration:none; }
+        .bc-plugin-fusam-link { font-size:12px; padding:10px 15px; border:1px solid rgba(190,165,255,.32); border-radius:12px; color:#fff; background:linear-gradient(135deg,rgba(154,108,255,.38),rgba(92,65,155,.5)); text-decoration:none; }
         .bc-plugin-settings-overlay { position:fixed; inset:0; z-index:2147483648; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.58); backdrop-filter:blur(4px); }
         .bc-plugin-settings-card { width:min(340px,94vw); max-height:calc(100dvh - 24px); overflow-y:auto; padding:18px; border:1px solid rgba(190,165,255,.3); border-radius:20px; color:#fff; background:#1c192b; box-shadow:0 22px 60px rgba(0,0,0,.48); }
         .bc-plugin-settings-card h3 { margin:0 0 15px; font-size:16px; }
         .bc-plugin-setting-row { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:44px; border-bottom:1px solid rgba(204,190,255,.1); color:#d8d2e5; font-size:12px; }
-        .bc-plugin-setting-row select { max-width:150px; padding:7px 9px; border:1px solid rgba(204,190,255,.18); border-radius:9px; color:#fff; background:#292541; }
+        .bc-plugin-setting-row select { font-size:12px; max-width:150px; padding:7px 9px; border:1px solid rgba(204,190,255,.18); border-radius:9px; color:#fff; background:#292541; }
         .bc-plugin-setting-toggle { position:relative; width:44px; height:26px; flex:0 0 44px; }
         .bc-plugin-setting-toggle input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
         .bc-plugin-setting-toggle-track { position:absolute; inset:0; border:1px solid rgba(204,190,255,.18); border-radius:16px; background:rgba(255,255,255,.09); cursor:pointer; transition:background .2s,border-color .2s; }
         .bc-plugin-setting-toggle-track::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#aaa3be; box-shadow:0 2px 6px rgba(0,0,0,.35); transition:left .22s cubic-bezier(.22,.8,.32,1),background .2s; }
         .bc-plugin-setting-toggle input:checked + .bc-plugin-setting-toggle-track { border-color:#a987fa; background:linear-gradient(135deg,#9a6cff,#7147dc); }
         .bc-plugin-setting-toggle input:checked + .bc-plugin-setting-toggle-track::after { left:21px; background:#fff; }
-        .bc-plugin-settings-done { width:100%; margin-top:16px; padding:10px; border:0; border-radius:11px; color:#fff; background:linear-gradient(135deg,#9a6cff,#7147dc); }
+        .bc-plugin-settings-done { font-size:13px; width:100%; margin-top:16px; padding:10px; border:0; border-radius:11px; color:#fff; background:linear-gradient(135deg,#9a6cff,#7147dc); }
         .bc-plugin-settings-card .bc-plugin-fusam { min-height:0; padding:14px 0 0; gap:8px; }
         .bc-plugin-settings-inline { padding:12px 4px 72px; color:#fff; }
         .bc-plugin-settings-inline h3 { margin:0 0 12px; font-size:16px; }
         .bc-plugin-settings-inline .bc-plugin-fusam { min-height:0; padding:16px 0 4px; gap:9px; }
         .bc-plugin-language-select { position:relative; min-width:154px; font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; }
-        .bc-plugin-language-trigger { width:100%; padding:8px 10px; border:1px solid rgba(204,190,255,.2); border-radius:10px; color:#fff; background:#292541; text-align:left; cursor:pointer; font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; }
+        .bc-plugin-language-trigger { font-size:12px; width:100%; padding:8px 10px; border:1px solid rgba(204,190,255,.2); border-radius:10px; color:#fff; background:#292541; text-align:left; cursor:pointer; font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; }
         .bc-plugin-language-menu { position:absolute; z-index:12; top:calc(100% + 5px); right:0; width:100%; max-height:190px; overflow-y:auto; padding:5px; border:1px solid rgba(190,165,255,.3); border-radius:11px; background:#211e34; box-shadow:0 12px 30px rgba(0,0,0,.4); scrollbar-width:thin; scrollbar-color:#9a6cff rgba(0,0,0,.35); touch-action:pan-y; overscroll-behavior:contain; cursor:default; }
         .bc-plugin-language-menu::-webkit-scrollbar { width:10px; }
         .bc-plugin-language-menu::-webkit-scrollbar-track { background:rgba(0,0,0,.35); border-radius:7px; }
         .bc-plugin-language-menu::-webkit-scrollbar-thumb { background:#8258dc; border-radius:7px; }
         .bc-plugin-language-menu::-webkit-scrollbar-thumb:hover { background:#9a6cff; }
         .bc-plugin-language-menu.dragging,.bc-plugin-language-menu.dragging * { cursor:grabbing!important; user-select:none!important; }
-        .bc-plugin-language-option { display:block; width:100%; padding:8px 9px; border:0; border-radius:8px; color:#d8d2e5; background:transparent; text-align:left; cursor:pointer; font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; }
+        .bc-plugin-language-option { font-size:12px; display:block; width:100%; padding:8px 9px; border:0; border-radius:8px; color:#d8d2e5; background:transparent; text-align:left; cursor:pointer; font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; }
         .bc-plugin-language-option:hover,.bc-plugin-language-option.active { color:#fff; background:rgba(154,108,255,.28); }
         .bc-liko-toggle-notification { padding:9px 11px; border:1px solid rgba(194,170,255,.22); border-radius:14px; background:rgba(27,23,43,.97); box-shadow:0 12px 34px rgba(0,0,0,.35); }
         @media (max-width:480px) {
@@ -1451,13 +1304,8 @@ export function startPCM() {
             ? (() => { const labels = getTriLabels(plugin); return `<button class="bc-plugin-toggle-tri" data-plugin-tri="${plugin.id}" data-source="${source}" data-state="${currentState}"><div class="bc-plugin-toggle-tri-track"></div><div class="bc-plugin-toggle-tri-labels"><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[0])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[1])}</span><span class="bc-plugin-toggle-tri-label">${escapeHtml(labels[2])}</span></div></button>`; })()
             : `<button class="bc-plugin-toggle${isEnabled ? ' active' : ''}" data-plugin="${plugin.id}" data-source="${source}"></button>`;
 
-        const runtimeLabels = isCJK()
-            ? { loading: '載入中…', loaded: '已載入', cached: '已從快取救援', failed: '載入失敗', delegated: '由 FUSAM 載入' }
-            : { loading: 'Loading…', loaded: 'Loaded', cached: 'Recovered from cache', failed: 'Load failed', delegated: 'Handled by FUSAM' };
         const runtimeStatus = runtime.reloadRequired ? 'reload' : runtime.status;
-        const runtimeText = runtime.reloadRequired
-            ? (isCJK() ? '已停用，重新整理後生效' : 'Disabled · reload required')
-            : (runtimeLabels[runtime.status] || '');
+        const runtimeText = getRuntimeText(runtime);
         item.innerHTML = `${infoBtnHtml}<div class="bc-plugin-item-header"><div class="bc-plugin-icon">${iconHtml}</div><div class="bc-plugin-info"><h4 class="bc-plugin-name">${escapeHtml(getPluginName(plugin))}</h4><p class="bc-plugin-desc">${escapeHtml(getPluginDescription(plugin))}</p><small class="bc-plugin-runtime-status" data-status="${escapeHtml(runtimeStatus)}">${escapeHtml(runtimeText)}</small></div>${toggleHtml}</div>`;
         const iconImage = item.querySelector('.bc-plugin-icon-image');
         if (iconImage) iconImage.addEventListener('error', () => {
@@ -1466,8 +1314,6 @@ export function startPCM() {
             const fallback = item.querySelector('.bc-plugin-icon-fallback');
             if (fallback) fallback.hidden = false;
         }, { once: true });
-
-        if (failedPlugins.has(plugin.id)) showPluginRetryBtn(plugin.id, item); // re-attach if rebuilding
 
         return item;
     }
@@ -1683,7 +1529,7 @@ export function startPCM() {
         overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483648;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;';
 
         const box = document.createElement('div');
-        box.style.cssText = 'background:rgba(26,32,46,0.98);border:1px solid rgba(127,83,205,0.4);border-radius:16px;padding:20px;width:320px;max-width:90vw;box-shadow:0 20px 40px rgba(0,0,0,0.4);font-family:\'PingFang TC\',\'Microsoft JhengHei\',\'Noto Sans TC\',\'Heiti TC\',sans-serif;color:#fff;';
+        box.style.cssText = 'background:rgba(26,32,46,0.98);border:1px solid rgba(127,83,205,0.4);border-radius:16px;padding:20px;width:320px;max-width:90vw;font-size:12px;box-shadow:0 20px 40px rgba(0,0,0,0.4);font-family:\'PingFang TC\',\'Microsoft JhengHei\',\'Noto Sans TC\',\'Heiti TC\',sans-serif;color:#fff;';
 
         const fieldStyle = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;font-family:inherit;outline:none;margin-bottom:10px;';
 
@@ -1831,6 +1677,11 @@ export function startPCM() {
 
     // === Toggle Handler =========================================
 
+    function getToggleHint(id, enabled) {
+        if (!enabled) return t('willNotStart');
+        return t(failedPlugins.has(id) ? 'pluginLoadFailedReload' : 'willTakeEffect');
+    }
+
     function handlePluginToggle(e) {
         if (e.target.closest('.bc-plugin-info-btn')) { e.stopPropagation(); return; }
 
@@ -1858,23 +1709,9 @@ export function startPCM() {
             item.classList.toggle('beta-enabled', next === 'beta' || next === 'dev');
             showToggleNotification(next === 'off' ? '🐾' : next === 'stable' ? '🐈‍⬛' : '🧪',
                 next === 'off' ? `${getPluginName(plugin)} ${t('pluginDisabled')}` : `${getPluginName(plugin)} ${getFusamChannelLabel(plugin, next)} ${t('pluginEnabled')}`,
-                next === 'off' ? t('willNotStart') : t('willTakeEffect'));
+                getToggleHint(id, next !== 'off'));
             setPluginRuntime(id, { reloadRequired: loadedPlugins.has(id), distribution: next });
             if (plugin.enabled && !loadedPlugins.has(id)) loadSubPlugin(plugin, 'fusam').catch(() => {});
-            return;
-        }
-
-        // Retry button
-        const retryBtn = e.target.closest('.bc-plugin-retry-btn');
-        if (retryBtn) {
-            const id = retryBtn.getAttribute('data-retry-id');
-            const isCustom = !!customPlugins.find(p => p.id === id);
-            const isFusam = !!fusamPlugins.find(p => p.id === id);
-            const plugin = isCustom ? customPlugins.find(p => p.id === id) : isFusam ? fusamPlugins.find(p => p.id === id) : subPlugins.find(p => p.id === id);
-            if (!plugin) return;
-            failedPlugins.delete(id);
-            hidePluginRetryBtn(id);
-            loadSubPlugin(plugin, isCustom ? 'custom' : isFusam ? 'fusam' : getPluginLoadSource(plugin)).catch(() => {});
             return;
         }
 
@@ -1896,14 +1733,14 @@ export function startPCM() {
                 saveAccountSettings();
                 toggle.classList.toggle('active', newVal);
                 toggle.closest('.bc-plugin-item').classList.toggle('enabled', newVal);
-                showToggleNotification(newVal ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${newVal ? t('pluginEnabled') : t('pluginDisabled')}`, newVal ? t('willTakeEffect') : t('willNotStart'));
+                showToggleNotification(newVal ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${newVal ? t('pluginEnabled') : t('pluginDisabled')}`, getToggleHint(id, newVal));
                 setPluginRuntime(id, { reloadRequired: !newVal && loadedPlugins.has(id) });
                 if (newVal && !loadedPlugins.has(id) && typeof Player !== 'undefined') loadSubPlugin(plugin, 'account').catch(() => {});
             } else if (src === 'custom') {
                 plugin.enabled = !plugin.enabled; saveCustomPlugins();
                 toggle.classList.toggle('active', plugin.enabled);
                 toggle.closest('.bc-plugin-item').classList.toggle('enabled', plugin.enabled);
-                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${plugin.name} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, plugin.enabled ? t('willTakeEffect') : t('willNotStart'));
+                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${plugin.name} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, getToggleHint(id, plugin.enabled));
                 setPluginRuntime(id, { reloadRequired: !plugin.enabled && loadedPlugins.has(id) });
                 if (plugin.enabled && !loadedPlugins.has(id)) loadSubPlugin(plugin, 'custom').catch(() => {});
             } else if (src === 'fusam') {
@@ -1912,7 +1749,7 @@ export function startPCM() {
                 saveFusamPluginSettings();
                 toggle.classList.toggle('active', plugin.enabled);
                 toggle.closest('.bc-plugin-item').classList.toggle('enabled', plugin.enabled);
-                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, plugin.enabled ? t('willTakeEffect') : t('willNotStart'));
+                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, getToggleHint(id, plugin.enabled));
                 setPluginRuntime(id, { reloadRequired: !plugin.enabled && loadedPlugins.has(id) });
                 if (plugin.enabled && !loadedPlugins.has(id)) loadSubPlugin(plugin, 'fusam').catch(() => {});
             } else {
@@ -1920,7 +1757,7 @@ export function startPCM() {
                 pluginSettings[id] = plugin.enabled; saveSettings(pluginSettings);
                 toggle.classList.toggle('active', plugin.enabled);
                 toggle.closest('.bc-plugin-item').classList.toggle('enabled', plugin.enabled);
-                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, plugin.enabled ? t('willTakeEffect') : t('willNotStart'));
+                showToggleNotification(plugin.enabled ? "🐈‍⬛" : "🐾", `${getPluginName(plugin)} ${plugin.enabled ? t('pluginEnabled') : t('pluginDisabled')}`, getToggleHint(id, plugin.enabled));
                 setPluginRuntime(id, { reloadRequired: !plugin.enabled && loadedPlugins.has(id) });
                 if (plugin.enabled && !loadedPlugins.has(id)) loadSubPlugin(plugin, 'local').catch(() => {});
             }
@@ -1950,7 +1787,7 @@ export function startPCM() {
             const labels = getTriLabels(plugin);
             showToggleNotification(next === 'off' ? "🐾" : next === 'stable' ? "🐈‍⬛" : "🧪",
                 next === 'off' ? `${getPluginName(plugin)} ${t('pluginDisabled')}` : `${getPluginName(plugin)} ${labels[next === 'stable' ? 1 : 2]} ${t('pluginEnabled')}`,
-                next === 'off' ? t('willNotStart') : t('willTakeEffect'));
+                getToggleHint(id, next !== 'off'));
             setPluginRuntime(id, { reloadRequired: next === 'off' && loadedPlugins.has(id) });
             if (next !== 'off' && !loadedPlugins.has(id)) loadSubPlugin(plugin, src === 'account' ? 'account' : 'local').catch(() => {});
         }
@@ -2242,7 +2079,7 @@ export function startPCM() {
                 header.querySelector('.bc-plugin-summary').textContent = t('loadingPlugins');
                 return;
             }
-            const items = [...contents[activeTab].querySelectorAll('.bc-plugin-item:not(.bc-plugin-add-item)')];
+            const items = [...contents[activeTab].querySelectorAll('.bc-plugin-item')];
             const enabled = items.filter(item => item.classList.contains('enabled') || item.classList.contains('beta-enabled')).length;
             header.querySelector('.bc-plugin-summary').textContent = `${items.length} ${t('plugins')} · ${enabled} ${t('pluginEnabled')}`;
         };
@@ -2601,27 +2438,12 @@ export function startPCM() {
 
     // === 提早啟動（early-boot）==================================
     // 少數插件的 UI 必須在「登入前」就位（LCE 的美化登入介面 + 帳號記憶），
-    // 不能等 Plugins.json 抓完才拿到網址。這裡只烤「id + 網址」，metadata（名稱/
-    // 圖示/描述/i18n）仍以 Plugins.json 為唯一真相源 —— 所以 LCE 不需要 pcmskip，
-    // 清單照常只出現一筆。啟用與否讀本地 pluginSettings（登入前就在 localStorage）。
+    // 不能等 Plugins.json 抓完才拿到網址。清單放在 config.js（Loader 也用同一份來預先啟動）。
+    // 啟用與否讀本地 pluginSettings（登入前就在 localStorage，沒有帳號設定）。
     // loadedPlugins 以 id 去重：之後 Plugins.json 到了、正常 phase 再跑也不會重載。
-    const EARLY_BOOT = [
-        { id: "Liko-LCE",
-          url: "https://awdrrawd.github.io/BC-LCE/assets/main.js",
-          mirrorUrl: "https://awdrrawd.github.io/BC-LCE/loader.user.js",
-          type: "mod" },
-    ];
-
-    // 與 applyPluginSettings 的預設對齊：undefined＝未設定＝停用；off/false/0 皆停用，
-    // 其餘（true / "on" / "beta"）視為啟用。early-boot 只看本地啟用（登入前沒有帳號設定）。
-    function earlyBootEnabled(e) {
-        const saved = pluginSettings[e.id];
-        return saved !== undefined && saved !== false && saved !== "off" && saved !== 0;
-    }
-
     function earlyBootPlugins() {
         for (const e of EARLY_BOOT) {
-            if (!earlyBootEnabled(e)) continue;
+            if (!isEarlyBootEnabled(pluginSettings, e.id)) continue;
             // enabled:true 讓 loadSubPluginOnce 內部的來源啟用檢查通過（LCE 非三段式，走 p.enabled）。
             // A failed PCM attempt must not execute an already-started early plugin twice.
             const early = window.Liko.__PCMEarlyBoot__ ??= new Map();
@@ -2640,7 +2462,7 @@ export function startPCM() {
 
     // The shared startup promise covers dependencies, SDK registration and the UI.
     await (async () => {
-        // early-boot 插件（LCE）先於 PCM 系統依賴啟動：LCE 只需要 @require 同步載入的 bcModSdk，
+        // early-boot 插件（LCE）先於 PCM 系統依賴啟動：LCE 自帶 bcModSdk，
         // 不依賴 i18n / toast / 顏色 API / 聊天按鈕。所以 import() 立刻發起（自己就會下載 main.js），
         // 與 dependencies.ensureCore 的網路抓取完全平行 —— LCE 的登入介面不必再等 PCM 那串依賴串行抓完。
         // 這是消除「原生登入畫面先閃、LCE 才蓋上」延遲的第一步（LCE 端仍需自己盡早注入 overlay）。
@@ -2686,12 +2508,6 @@ export function startPCM() {
 
         injectStyles();
         monitorPageChanges();
-        if (typeof modApi.onUnload === 'function') modApi.onUnload(() => {
-            _lifecycle.dispose();
-            if (_lifecycle.mousemoveHandler) { document.removeEventListener('mousemove', _lifecycle.mousemoveHandler); _lifecycle.mousemoveHandler = null; }
-            document.getElementById('pcm-notification-stack')?.remove();
-            isInitialized = false;
-        });
         tryRegisterCommand();
         _lifecycle.timeout(showPreviousPluginErrorNotice, 1200);
 
