@@ -5,7 +5,11 @@
 // @version        1.5.3
 // @description    Liko's Plugin Collection Manager
 // @author         Likolisu
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match          https://*.bondageprojects.elementfx.com/R*/*
+// @match          https://*.bondage-europe.com/R*/*
+// @match          https://*.bondageeurope.com/R*/*
+// @match          https://*.bondageprojects.com/R*/*
+// @match          https://*.bondage-asia.com/club/R*
 // @exclude        *://*/changelog.html*
 // @grant          none
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png

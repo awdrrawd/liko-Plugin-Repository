@@ -73,7 +73,7 @@ const instrumented = source.replace("    initialize().catch(error => { console.e
                     return Array.from(text.slice(1,200)).flatMap(c=>[c.charCodeAt(0)>>8,c.charCodeAt(0)&255].filter(Boolean).map(n=>String.fromCharCode(n))).join('');
                 },
             };
-            window.CommonClipboardWrite = (value, callback) => {window.exported = value;callback({err:false});};
+            window.CommonClipboardWrite = (value, callback) => {window.exported = value;callback({err:()=>false});};
             window.ChatRoomSendLocalStyled = () => {};
             window.ServerSend = () => {}; window.Command = [];
         });
@@ -208,6 +208,7 @@ const instrumented = source.replace("    initialize().catch(error => { console.e
         const exported = await page.evaluate(()=>JSON.parse(LZString.decompressFromBase64(window.exported)));
         assert.equal(exported.Name,'New name'); assert.equal(exported.Partial,false); assert.equal(exported.MemberNumber,undefined);
         assert.equal(exported.Description,craft.Description);
+        assert.equal(await side.locator('[role=status]').textContent(),'Copied. Import in Crafting.');
         const editedDescription='Updated extended description. '.repeat(10).trim();
         await side.locator('textarea').fill(editedDescription);
         await side.getByRole('button',{name:'Confirm',exact:true}).click();
