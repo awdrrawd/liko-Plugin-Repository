@@ -117,6 +117,39 @@ import(`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=$
 - 公開 API：[MAT 翻譯 API](docs/README-MAT-API.md)、[媒體插件 API](docs/README-media-API.md)
 - [維護稽核紀錄](docs/maintenance-audits.md)：相容性與錯誤可見性檢查，含待處理清單
 
+## 本地測試
+
+需要 Node.js 24（與 CI 相同）。在專案根目錄依序執行：
+
+```bash
+npm ci                # 依 package-lock.json 安裝相依套件
+npm run build         # 建置 PCM、清單、README 與網站（會改寫生成檔）
+npm test              # 所有 Node 測試（已包含 PCM 測試）
+npm run check:build   # 檢查乾淨重建的結果是否一致
+```
+
+瀏覽器測試（第一次需先下載 Chromium）：
+
+```bash
+npx playwright install chromium
+npm run test:browser
+```
+
+只改 PCM 時，可以用較快的指令：
+
+```bash
+npm run build:pcm     # 只建置 PCM 與加載器
+npm run test:pcm      # 只跑 PCM 相關測試
+```
+
+在遊戲中實測：
+
+1. 執行 `npm run build:pcm`。
+2. 執行 `node dev/serve-local.mjs`（Windows 也可執行 `run_dev.bat`），預設埠為 5175。
+3. 在腳本管理器安裝 `PCM_Loader.local.user.js`，停用正式版 PCM 加載器，再重新整理遊戲。
+
+其他檢查：`npm run validate`（來源資料）、`npm run check:urls`（外部插件網址，需要網路）。
+
 ## 授權
 
 [MIT License](LICENSE)
