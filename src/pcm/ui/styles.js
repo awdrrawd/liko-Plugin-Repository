@@ -24,7 +24,7 @@ export function injectStyles() {
     .bc-plugin-btn-group.is-idle:not(.is-open):not(:hover) .bc-plugin-floating-btn { opacity:.6; }
 
     /* ── Login load progress ── */
-    .bc-plugin-load-progress { width:56px; display:flex; flex-direction:column; gap:6px; }
+    .bc-plugin-load-progress { position:relative; width:56px; display:flex; flex-direction:column; gap:6px; }
     .is-open .bc-plugin-load-progress { display:none; }
     .bc-plugin-progress-pill { position:relative; height:18px; border:1px solid rgba(204,190,255,.24); border-radius:999px; background:rgba(21,19,35,.94); box-shadow:0 4px 12px rgba(0,0,0,.35); }
     .bc-plugin-progress-pill::before { content:''; position:absolute; inset:1px; border-radius:999px; --pcm-fill:#8259e8; background:var(--pcm-fill); clip-path:inset(0 calc(100% - var(--pcm-progress,0%)) 0 0 round 999px); transition:clip-path .15s linear; }
@@ -34,9 +34,9 @@ export function injectStyles() {
     .bc-plugin-progress-text { position:relative; display:block; color:#fff; font-size:10px; font-weight:700; line-height:16px; text-align:center; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.6); }
     /* 12px 高的 F，上緣露出藥丸 3px（25%）；top 需扣掉 1px 邊框 */
     .bc-plugin-progress-tag { position:absolute; z-index:1; top:-4px; left:5px; color:#fff; font-size:12px; font-weight:900; line-height:12px; text-shadow:0 0 3px #15132a,0 0 3px #15132a,0 1px 2px #000; }
-    .bc-plugin-load-tip { position:absolute; top:0; right:calc(100% + 10px); width:max-content; max-width:calc(100vw - 90px); padding:9px 12px; border:1px solid rgba(204,190,255,.24); border-radius:12px; background:rgba(21,19,35,.97); box-shadow:0 10px 26px rgba(0,0,0,.45); color:#e6dfff; font-size:11px; line-height:1.7; white-space:pre-line; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s ease, visibility .15s; }
+    .bc-plugin-load-tip { position:absolute; bottom:0; right:calc(100% + 10px); width:max-content; max-width:calc(100vw - 90px); padding:9px 12px; border:1px solid rgba(204,190,255,.24); border-radius:12px; background:rgba(21,19,35,.97); box-shadow:0 10px 26px rgba(0,0,0,.45); color:#e6dfff; font-size:11px; line-height:1.7; white-space:pre-line; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s ease, visibility .15s; }
     .bc-plugin-btn-group.on-left .bc-plugin-load-tip { right:auto; left:calc(100% + 10px); }
-    .bc-plugin-btn-group:not(.is-dragging):hover .bc-plugin-load-tip { opacity:1; visibility:visible; }
+    .bc-plugin-btn-group:not(.is-dragging) .bc-plugin-load-progress:hover .bc-plugin-load-tip { opacity:1; visibility:visible; }
 
     /* ── Panel ── */
     .bc-plugin-panel { position:fixed; top:20px; left:auto; right:auto; width:min(390px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); display:flex; flex-direction:column; overflow:hidden; background:rgba(21,19,35,.96); backdrop-filter:blur(22px); border:1px solid rgba(204,190,255,.16); border-radius:28px; box-shadow:0 26px 80px rgba(0,0,0,.55); z-index:2147483646; opacity:0; visibility:hidden; pointer-events:none; transform:scale(.9); transform-origin:var(--pcm-origin,top right); transition:transform .26s cubic-bezier(.22,.8,.32,1), opacity .2s ease, visibility 0s linear .26s; }

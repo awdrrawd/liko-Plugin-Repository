@@ -14,6 +14,7 @@ import {injectStyles} from '../ui/styles.js';
 import {enableAeeStyleDragScroll, enableMomentumScroll} from '../ui/scroll.js';
 import {setupBalloon} from '../ui/balloon.js';
 import {createLoadProgress, renderLoadProgress} from '../ui/progress.js';
+import {positionNotificationStack} from '../ui/notification-position.js';
 import {createModal, MODAL_IDS} from '../ui/modal.js';
 import {buildAllFetchUrls, getLoadType, makeLoadFailure} from '../plugins/sources.js';
 
@@ -830,12 +831,13 @@ export function startPCM() {
 
     function updateLoadProgress() {
         const root = document.querySelector('#bc-plugin-btn-group .bc-plugin-load-progress');
-        if (!root) return;
+        if (!root) { positionNotificationStack(); return; }
         renderLoadProgress(root, isLoginScreen() ? getLoadCounts() : { pcm: null, fusam: null }, (kind, { done, failed, total }) =>
             t(kind === 'pcm' ? 'progressPcm' : 'progressFusam', { done, total }) + (failed ? ` (${failed} ${t('failed')})` : ''));
         // The tooltip opens toward the middle of the screen.
         const group = root.parentElement, rect = group.getBoundingClientRect();
         group.classList.toggle('on-left', rect.left + rect.width / 2 < window.innerWidth / 2);
+        positionNotificationStack(); // the group grows and shrinks with the progress pills
     }
     let lastDetectedLanguage = null;
 
@@ -1701,7 +1703,7 @@ export function startPCM() {
             setOpen(!isOpen);
         });
 
-        const disposeBalloon = setupBalloon(btnGroup, floatBtn, _lifecycle, () => { if (isOpen) positionPanel(); });
+        const disposeBalloon = setupBalloon(btnGroup, floatBtn, _lifecycle, () => { if (isOpen) positionPanel(); positionNotificationStack(); });
         applyFloatingBtnVisibility();
         window.Liko?.__PCMFusamCompat__?.applyButtonOptions?.();
 
@@ -1761,6 +1763,7 @@ export function startPCM() {
             const stack = notif.parentElement;
             notif.remove();
             if (stack?.id === 'pcm-notification-stack' && !stack.children.length) stack.remove();
+            else positionNotificationStack();
         }, 400);
     }
     function showPreviousPluginErrorNotice() {
@@ -1775,6 +1778,7 @@ export function startPCM() {
         const dismiss = () => dismissStackNotification(notif);
         notif.addEventListener('click', dismiss, { once: true });
         getNotificationStack().appendChild(notif);
+        positionNotificationStack();
         requestAnimationFrame(() => requestAnimationFrame(() => notif.classList.add('show')));
         _lifecycle.timeout(dismiss, 8000);
         previousPluginError = null;
@@ -1786,6 +1790,7 @@ export function startPCM() {
         notif.className = "bc-liko-system-notification";
         notif.innerHTML = notificationHtml(icon, title, message);
         getNotificationStack().appendChild(notif);
+        positionNotificationStack();
         notif.addEventListener('click', () => dismissStackNotification(notif), { once: true });
         requestAnimationFrame(() => requestAnimationFrame(() => notif.classList.add('show')));
         _lifecycle.timeout(() => dismissStackNotification(notif), durationMs);

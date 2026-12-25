@@ -28,6 +28,7 @@ src/pcm/
   ui/
     balloon.js          floating button: drag, edge docking, saved position, idle dim
     progress.js         login-screen load progress under the balloon
+    notification-position.js  keeps notifications from covering the balloon
     modal.js            shared dialog shell
     badge.js            PCM user handshake and character badge
     scroll.js           drag and momentum scrolling
