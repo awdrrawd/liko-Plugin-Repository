@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.12
+// @version      2.3.13
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -20,7 +20,7 @@
     // 防重複載入必須先於生命週期資源、事件與初始化。
     window.Liko = window.Liko ?? {};
     if (window.Liko.LT) return;
-    const MOD_Version = "2.3.12";
+    const MOD_Version = "2.3.13";
     window.Liko.LT = MOD_Version;
 
     // 閱讀順序：生命週期 → 靜態資源／語系 → 設定 → 共用操作 → UI → 功能 → Hook → 啟動。
@@ -2533,7 +2533,7 @@
                 delete craft.MemberName; delete craft.MemberNumber; craft.Partial = false;
                 CommonClipboardWrite(LZString.compressToBase64(JSON.stringify(craft)), result => {
                     if (disposed || !side.isConnected) return;
-                    status.textContent = result.err ? (t('craftCopyFailed')) : (t('craftCopied'));
+                    status.textContent = result.err() ? (t('craftCopyFailed')) : (t('craftCopied'));
                 });
             }));
             side.append(preview, fields.root, status, footer); setCraftSideOpen(side, true);
