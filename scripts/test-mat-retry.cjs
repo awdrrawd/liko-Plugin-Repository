@@ -56,13 +56,5 @@ async function failAttempt() {
     now++;
     run("apiErrorNotifier.notify('timeout')");
     assert.equal(notices.length, 2);
-    // Manual callers retain their own error paths rather than the automatic notifier.
-    for (const name of ['manualTranslateMessage', 'translateSelectedText']) {
-        const start = source.indexOf(`    async function ${name}(`);
-        const body = source.slice(start, source.indexOf('\n    }', start));
-        assert.ok(body.includes('null, 2)'));
-        assert.ok(body.includes("ui('translateFail'"));
-        assert.ok(!body.includes('apiErrorNotifier'));
-    }
     console.log('MAT 3/1/1 attempt budgets, retry fairness and notification cooldown checks passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

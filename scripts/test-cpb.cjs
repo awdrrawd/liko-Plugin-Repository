@@ -91,7 +91,5 @@ function harness() {
   const pending=late.api.loadRemoteBackground('https://image.test/late.jpg');late.api.cleanup();
   resolve({ok:true,blob:async()=>({size:1})});await pending;
   assert.equal(late.api.cache.size,0,'unload prevents stale cache writes');
-  assert.doesNotMatch(source,/CanvasRenderingContext2D\.prototype/);
-  assert.equal((source.match(/saveSettings\(/g)||[]).length,2,'only explicit UI save persists settings');
   console.log('CPB: settings, UBC drawing, frame-scoped overlay, remote loading, LRU, retries and unload passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

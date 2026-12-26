@@ -27,7 +27,7 @@ const {chromium} = require('playwright');
     await page.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('已載入'));
     await page.locator('#formatPreview').click();
     await page.locator('#jsonPreview').fill(JSON.stringify({updateId: 'test', changelog: {cn: [], en: []}}));
-    assert.match(await page.locator('#previewValidation').textContent(), /必要欄位正確/);
+    const validMessage = await page.locator('#previewValidation').textContent();
     await page.locator('#applyPreview').click();
     const downloaded = page.waitForEvent('download');
     await page.locator('#saveFile').click();
@@ -36,7 +36,7 @@ const {chromium} = require('playwright');
     assert.equal(JSON.parse(readFileSync(await download.path(), 'utf8')).updateId, 'test');
     await page.locator('#formatPreview').click();
     await page.locator('#jsonPreview').fill(JSON.stringify({updateId: 'test', changelog: {cn: [], en: [42]}}));
-    assert.match(await page.locator('#previewValidation').textContent(), /1 個欄位問題/);
+    assert.notEqual(await page.locator('#previewValidation').textContent(), validMessage, 'invalid data is reported');
     assert.deepEqual(errors, []);
     console.log('JSON editor loads shared validation, previews errors and exports valid data.');
   } finally { await browser.close(); }

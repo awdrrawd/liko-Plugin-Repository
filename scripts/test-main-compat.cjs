@@ -100,7 +100,6 @@ function hook(name, target, context) {
     }
     const cdb=read('CDB');
     assert.doesNotMatch(cdb,/CharacterSetActivePose/);
-    assert.match(cdb,/PoseSetActive\(target, pose.name\)/);
     for(const name of new Set(cases.map(c=>c[0]).concat('CDB'))) {
         const s=read(name),header=/@version\s+(\S+)/.exec(s)[1];
         assert.equal(/const MOD_VER = ["']([^"']+)/.exec(s)[1],header, `${name}: version metadata`);

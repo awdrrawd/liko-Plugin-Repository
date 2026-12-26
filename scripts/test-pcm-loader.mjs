@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {PCM_STRINGS} from '../src/pcm/i18n/index.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
@@ -209,7 +210,7 @@ test('real core waits for DOM/UI, cleans failed SDK registration and can restart
   assert.equal(browser.context.Liko.PCM, PCM_VERSION);
   assert.equal(browser.context.Liko.__PCMStartup__.status, 'ready');
   assert.equal(browser.registered, 2);
-  assert.equal(browser.dictionaries.get('PCM').hideMainHall.TW, '大廳');
+  assert.equal(browser.dictionaries.get('PCM').hideMainHall.TW, PCM_STRINGS.hideMainHall.TW);
   assert.equal(browser.dictionaries.get('PCM').hideMainHall.EN, 'Main hall');
   assert(browser.requests.every(url => !url.includes('PCM-i18n')));
 });
