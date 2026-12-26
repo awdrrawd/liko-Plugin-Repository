@@ -2,7 +2,7 @@
 // @name         Liko - Tool
 // @name:zh      Liko的工具包
 // @namespace    https://likolisu.dev/
-// @version      2.3.13
+// @version      2.4.0
 // @description  Bondage Club - Likolisu's tool
 // @author       Likolisu
 // @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
@@ -20,7 +20,7 @@
     // 防重複載入必須先於生命週期資源、事件與初始化。
     window.Liko = window.Liko ?? {};
     if (window.Liko.LT) return;
-    const MOD_Version = "2.3.13";
+    const MOD_Version = "2.4.0";
     window.Liko.LT = MOD_Version;
 
     // 閱讀順序：生命週期 → 靜態資源／語系 → 設定 → 共用操作 → UI → 功能 → Hook → 啟動。
@@ -240,12 +240,12 @@
     // 强调色预设
     // ════════════════════════════════════════════════════════════════════════
     const ACCENT_PRESETS = [
-        { id: 'purple', accent: '#8b2dc4', accentDark: '#3a1070', accentLight: '#a060e0' },
-        { id: 'blue', accent: '#2d6bc4', accentDark: '#103a70', accentLight: '#6090e0' },
-        { id: 'teal', accent: '#1aaa88', accentDark: '#0a6048', accentLight: '#40c8a8' },
-        { id: 'pink', accent: '#c42d8b', accentDark: '#70103a', accentLight: '#e060a0' },
-        { id: 'orange', accent: '#c47b2d', accentDark: '#704010', accentLight: '#e0a060' },
-        { id: 'red', accent: '#c42d2d', accentDark: '#701010', accentLight: '#e06060' },
+        { id: 'purple', accent: '#9839d2', accentDark: '#461386', accentLight: '#ad75e4' },
+        { id: 'blue', accent: '#3978d2', accentDark: '#134686', accentLight: '#759fe4' },
+        { id: 'teal', accent: '#1dc09a', accentDark: '#0c7759', accentLight: '#54ceb1' },
+        { id: 'pink', accent: '#d23998', accentDark: '#861346', accentLight: '#e475ad' },
+        { id: 'orange', accent: '#d28839', accentDark: '#864d13', accentLight: '#e4ad75' },
+        { id: 'red', accent: '#d23939', accentDark: '#861313', accentLight: '#e47575' },
     ];
 
     // ════════════════════════════════════════════════════════════════════════
@@ -345,7 +345,12 @@
             craftDescCount: "{count} 字元",
             craftDescHint: "描述最多200字元，延長描述支援398個字元",
             craftDescTooLong: "這段描述無法完整儲存。超過 200 字元時僅支援遊戲延長描述允許的字元，最多 398 字元；中文等字元請限制在 200 字元內。",
-            craftPrivate:    "设为私有（仅自己可见名称）",
+            craftPrivate:    "设为私有",
+            craftProps: "编辑属性",
+            craftPropsNone: "尚未添加属性",
+            craftPropsTitle: "属性",
+            craftPropsHint: "不支持该属性的道具会自动略过；未确认则保留各道具原属性。",
+            craftPropsCancel: "取消",
             craftEditDone:   "个束缚已套用订制属性",
             craftPickTitle:  "选择要编辑订制属性的束缚",
             unlockNone:      "没有可移除的锁",
@@ -561,7 +566,12 @@
             craftDescCount: "{count} characters",
             craftDescHint: "Descriptions support up to 200 characters; extended descriptions support up to 398 characters.",
             craftDescTooLong: "This description cannot be saved in full. Beyond 200 characters, use only characters supported by the game's extended description format (up to 398). Other characters must fit within 200.",
-            craftPrivate:    "Private (only you see the name)",
+            craftPrivate:    "Private",
+            craftProps: "Edit properties",
+            craftPropsNone: "No properties added",
+            craftPropsTitle: "Properties",
+            craftPropsHint: "Items that can't take a property skip it. Without Confirm, each item keeps its own.",
+            craftPropsCancel: "Cancel",
             craftEditDone:   "restraints updated with craft",
             craftPickTitle:  "Select restraints to edit craft",
             unlockNone:      "has no removable locks",
@@ -952,10 +962,10 @@
                 '--lt-surface-hover:' + a + '1a;',
                 '--lt-border:rgba(255,255,255,0.07);',
                 '--lt-border-hover:' + a + '4d;',
-                '--lt-text:#dde8f8;',
-                '--lt-text-secondary:#b8c8e0;',
-                '--lt-text-dim:#6a8ab0;',
-                '--lt-text-faint:#4a5a7a;',
+                '--lt-text:#f2f6fc;',
+                '--lt-text-secondary:#cad6e8;',
+                '--lt-text-dim:#7b97b9;',
+                '--lt-text-faint:#54668a;',
                 '--lt-accent:' + a + ';',
                 '--lt-accent-dark:' + ad + ';',
                 '--lt-accent-light:' + al + ';',
@@ -1018,21 +1028,21 @@
 
             // ── Button List (modal) ──
             ".lt-btn-list{display:flex;flex-direction:column;gap:6px;}",
-            ".lt-list-btn{width:100%;padding:11px 14px;text-align:left;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:10px;color:var(--lt-text-secondary,#b8c8e0);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
+            ".lt-list-btn{width:100%;padding:11px 14px;text-align:left;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:10px;color:var(--lt-text-secondary,#b8c8e0);font-size:calc(13px + 2pt);cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
             ".lt-list-btn:hover{background:linear-gradient(180deg,var(--lt-surface-hover),var(--lt-surface,rgba(255,255,255,0.02)));border-color:var(--lt-border-hover);color:var(--lt-accent-light);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 2px 8px var(--lt-accent-glow);}",
             ".lt-list-btn:active{transform:scale(0.985);}",
             ".lt-list-btn.selected{background:var(--lt-surface-hover);border-color:var(--lt-border-hover);color:var(--lt-accent-light);box-shadow:inset 0 0 0 1px var(--lt-border-hover);}",
-            ".lt-list-btn .lt-check{font-size:14px;color:var(--lt-accent);opacity:0.2;transition:opacity 0.18s;}",
+            ".lt-list-btn .lt-check{font-size:calc(14px + 2pt);color:var(--lt-accent);opacity:0.2;transition:opacity 0.18s;}",
             ".lt-list-btn.selected .lt-check{opacity:1;}",
 
             // ── Undo Meta ──
             ".lt-undo-meta{margin-bottom:8px;background:var(--lt-surface,rgba(255,255,255,0.03));border:1px solid var(--lt-border,rgba(255,255,255,0.05));border-radius:10px;padding:11px 13px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);}",
-            ".lt-undo-meta-row{font-size:11px;color:var(--lt-text-dim,#6a8ab0);margin-bottom:4px;}",
+            ".lt-undo-meta-row{font-size:calc(11px + 2pt);color:var(--lt-text-dim,#6a8ab0);margin-bottom:4px;}",
             ".lt-undo-meta-row:last-child{margin-bottom:0;}",
             ".lt-undo-meta-row span{color:var(--lt-accent-light,#a0c0e8);font-weight:500;}",
 
             // ── Nav Buttons ──
-            ".lt-nav-btn{flex:1;padding:9px 4px;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:9px;color:var(--lt-text-dim,#6a6a9a);font-size:11px;cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
+            ".lt-nav-btn{flex:1;padding:9px 4px;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:9px;color:var(--lt-text-dim,#6a6a9a);font-size:calc(11px + 2pt);cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
             ".lt-nav-btn svg{width:12px;height:12px;}",
             ".lt-nav-btn:hover:not(:disabled){background:var(--lt-surface-hover);border-color:var(--lt-border-hover);color:var(--lt-accent-light);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 2px 6px var(--lt-accent-glow);}",
             ".lt-nav-btn:disabled{opacity:0.25;cursor:not-allowed;}",
@@ -1060,32 +1070,32 @@
             ".lt-item-thumb-wrap .lt-item-thumb{display:block;width:40px;height:40px;}",
             ".lt-lock-badge{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;box-sizing:border-box;padding:1px;object-fit:contain;border-radius:50%;background:rgba(0,0,0,0.72);border:1px solid var(--lt-border,rgba(255,255,255,0.25));pointer-events:none;}",
             ".lt-item-label{min-width:0;overflow-wrap:anywhere;}",
-            ".lt-craft-fields input[type=text],.lt-craft-fields textarea{box-sizing:border-box;width:100%;margin:5px 0 12px;padding:8px;background:var(--lt-surface);color:var(--lt-text);border:1px solid var(--lt-border);border-radius:8px;font-family:inherit;font-size:13px;font-weight:400;user-select:text;-webkit-user-select:text;}",
+            ".lt-craft-fields input[type=text],.lt-craft-fields textarea{box-sizing:border-box;width:100%;margin:3px 0 4px;padding:8px;background:var(--lt-surface);color:var(--lt-text);border:1px solid var(--lt-border);border-radius:8px;font-family:inherit;font-size:calc(13px + 2pt);font-weight:400;user-select:text;-webkit-user-select:text;}",
             ".lt-craft-fields textarea{resize:vertical;}",
-            ".lt-settings.lt-craft-fields{gap:10px;}",
+            ".lt-settings.lt-craft-fields{gap:8px;}.lt-craft-fields .lt-settings-label{margin-bottom:0;}",
             ".lt-craft-description{display:flex;flex-direction:column;gap:4px;}",
             ".lt-craft-description>.lt-settings-label{display:block;margin-bottom:0;}",
             ".lt-craft-description textarea{display:block;margin-bottom:0;}",
-            ".lt-craft-count{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:12px;color:var(--lt-text-dim,#6a8ab0);}",
-            ".lt-craft-info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-size:11px;cursor:help;}",
-            ".lt-checkbox-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--lt-text);}",
+            ".lt-craft-count{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:calc(12px + 2pt);color:var(--lt-text-dim,#6a8ab0);}",
+            ".lt-craft-info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-size:calc(11px + 2pt);cursor:help;}",
+            ".lt-checkbox-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(12px + 2pt);color:var(--lt-text);}",
             ".lt-undo-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px;}",
-            ".lt-undo-counter{flex:1;text-align:center;font-size:12px;color:var(--lt-accent);font-weight:600;white-space:nowrap;}",
+            ".lt-undo-counter{flex:1;text-align:center;font-size:calc(12px + 2pt);color:var(--lt-accent);font-weight:600;white-space:nowrap;}",
             "#lt-quick-panel .lt-single-craft-page>.lt-content{overflow:hidden;}",
 
             // ── Footer ──
             ".lt-footer{flex-grow:0;display:flex;gap:8px;padding:12px 18px;background:rgba(0,0,0,0.15);flex-shrink:0;border-top:1px solid var(--lt-border,rgba(255,255,255,0.04));box-shadow:inset 0 1px 0 rgba(0,0,0,0.1);}",
-            ".lt-btn{flex:1;padding:10px;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;}",
+            ".lt-btn{flex:1;padding:10px;border:none;border-radius:10px;font-size:calc(13px + 2pt);font-weight:600;cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;}",
             ".lt-btn-primary{background:var(--lt-header-grad);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,0.15),0 2px 8px rgba(0,0,0,0.2);}",
             ".lt-btn-primary:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,0.2),0 4px 16px var(--lt-accent-glow),0 2px 8px rgba(0,0,0,0.2);filter:brightness(1.08);}",
             ".lt-btn-primary:active{transform:scale(0.97);}",
             ".lt-btn-secondary{background:linear-gradient(180deg,var(--lt-surface-2,rgba(255,255,255,0.06)),rgba(255,255,255,0.02));color:var(--lt-text-dim,#5a7a9a);border:1px solid var(--lt-border,rgba(255,255,255,0.06));box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);}",
             ".lt-btn-secondary:hover{background:var(--lt-surface-hover);color:var(--lt-text-secondary);border-color:var(--lt-border-hover);}",
             ".lt-btn-secondary:active{transform:scale(0.97);}",
-            ".lt-empty{text-align:center;color:var(--lt-text-dim,#4a6a8a);font-size:13px;padding:20px 0;}",
+            ".lt-empty{text-align:center;color:var(--lt-text-dim,#4a6a8a);font-size:calc(13px + 2pt);padding:20px 0;}",
 
             // ═══ 快捷面板 Quick Panel ═══════════════════════════════════════════
-            "#lt-quick-panel{position:fixed;z-index:99998;width:340px;max-width:calc(100vw - 8px);height:min(88vh,680px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.15),0 12px 32px rgba(0,0,0,0.4),0 28px 72px var(--lt-shadow,rgba(0,0,0,0.5)),inset 0 1px 0 rgba(255,255,255,0.08),0 0 0 1px var(--lt-accent-glow,transparent);background:var(--lt-bg,rgba(14,18,30,0.98));backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);border:1px solid var(--lt-border,rgba(255,255,255,0.08));opacity:0;transform:scale(0.96) translateY(8px);pointer-events:none;transition:width .28s ease,opacity 0.22s ease,transform 0.22s cubic-bezier(0.16,1,0.3,1);}",
+            "#lt-quick-panel{font-size:calc(13px + 2pt);position:fixed;z-index:99998;width:340px;max-width:calc(100vw - 8px);height:min(88vh,680px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.15),0 12px 32px rgba(0,0,0,0.4),0 28px 72px var(--lt-shadow,rgba(0,0,0,0.5)),inset 0 1px 0 rgba(255,255,255,0.08),0 0 0 1px var(--lt-accent-glow,transparent);background:var(--lt-bg,rgba(14,18,30,0.98));backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);border:1px solid var(--lt-border,rgba(255,255,255,0.08));opacity:0;transform:scale(0.96) translateY(8px);pointer-events:none;transition:width .28s ease,opacity 0.22s ease,transform 0.22s cubic-bezier(0.16,1,0.3,1);}",
             "#lt-quick-panel.show{opacity:1;transform:scale(1) translateY(0);pointer-events:auto;}",
             "#lt-quick-panel.lt-light{backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);}",
             "#lt-quick-panel [hidden]{display:none!important;}",
@@ -1104,8 +1114,31 @@
             "#lt-quick-panel .lt-undo-content{display:flex;flex-direction:column;height:100%;min-height:0;}",
             "#lt-quick-panel .lt-undo-preview{width:100%;display:flex;justify-content:center;align-items:center;background:var(--lt-surface);border:1px solid var(--lt-border);border-radius:12px;overflow:hidden;margin-bottom:10px;position:relative;flex:1;min-height:120px;}",
             "#lt-quick-panel .lt-lock-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}",
-            "#lt-quick-panel .lt-lock-grid .lt-list-btn{flex-direction:column;text-align:center;justify-content:flex-start;padding:8px 3px;font-size:11px;overflow-wrap:anywhere;}",
+            "#lt-quick-panel .lt-lock-grid .lt-list-btn{flex-direction:column;text-align:center;justify-content:flex-start;padding:8px 3px;font-size:calc(11px + 2pt);overflow-wrap:anywhere;}",
             "#lt-quick-panel .lt-lock-grid img{width:64px;height:64px;object-fit:contain;max-width:100%;}",
+            "#lt-quick-panel.ltp-wide.ltp-props{width:min(960px,calc(100vw - 8px));}",
+            "#lt-quick-panel .lt-props-editing .lt-craft-layout.lt-craft-layout{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}",
+            "#lt-quick-panel .lt-craft-batch{display:grid;grid-template-columns:minmax(0,1fr);height:100%;min-height:0;gap:12px;}",
+            "#lt-quick-panel .lt-props-editing .lt-craft-batch{grid-template-columns:repeat(2,minmax(0,1fr));}",
+            "#lt-quick-panel .lt-props-editing .lt-footer{display:none;}",
+            "#lt-quick-panel .lt-craft-props-section{display:flex;flex-direction:column;gap:8px;}",
+            "#lt-quick-panel .lt-craft-chips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;min-height:60px;max-height:110px;overflow-y:auto;padding:12px 10px 8px;background:var(--lt-surface);border:1px solid var(--lt-border);border-radius:12px;flex:none;}",
+            "#lt-quick-panel .lt-craft-chip{position:relative;font-weight:700;padding:4px 12px;border:1px solid var(--lt-accent-light);border-radius:8px;color:var(--lt-text);}",
+            "#lt-quick-panel .lt-craft-chip-plus{position:absolute;top:-9px;right:-5px;font-size:18px;font-weight:900;line-height:1;color:var(--lt-accent-light);text-shadow:0 0 3px #000;pointer-events:none;}",
+            "#lt-quick-panel .lt-craft-prop-name,#lt-quick-panel .lt-craft-prop-value,#lt-quick-panel .lt-craft-step{font-size:calc(13px + 2pt);}",
+            "#lt-quick-panel .lt-craft-chips-empty,#lt-quick-panel .lt-craft-props-hint{font-size:calc(11px + 2pt);opacity:.7;color:var(--lt-text);}",
+            "#lt-quick-panel .lt-craft-props{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;border-left:1px solid var(--lt-border);padding-left:10px;}",
+            "#lt-quick-panel .lt-craft-props[hidden]{display:none;}",
+            "#lt-quick-panel .lt-craft-props-list{flex:1;min-height:0;overflow-y:auto;padding-right:10px;}",
+            "#lt-quick-panel .lt-craft-prop{display:flex;align-items:center;gap:6px;padding:5px 6px;margin-bottom:4px;border:1px solid var(--lt-border);border-radius:8px;color:var(--lt-text);}",
+            "#lt-quick-panel .lt-craft-prop.selected{background:var(--lt-accent);border-color:var(--lt-accent-light);color:#fff;}",
+            "#lt-quick-panel .lt-craft-prop-name{flex:1;min-width:0;overflow-wrap:anywhere;}",
+            "#lt-quick-panel .lt-craft-step{width:26px;height:26px;flex:none;border:1px solid var(--lt-border);border-radius:6px;background:var(--lt-surface);color:var(--lt-text);cursor:pointer;}",
+            "#lt-quick-panel .lt-craft-step:disabled{opacity:.35;cursor:default;}",
+            "#lt-quick-panel .lt-craft-prop.unavailable{opacity:.4;}",
+            "#lt-quick-panel .lt-craft-prop.unavailable .lt-craft-step:disabled{opacity:1;}",
+            "#lt-quick-panel .lt-craft-props-actions{flex:none;}",
+            "@media(max-width:700px){#lt-quick-panel .lt-single-craft-page.lt-props-editing .lt-craft-items{display:none;}#lt-quick-panel .lt-props-editing .lt-craft-layout.lt-craft-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}}",
             "#lt-quick-panel.ltp-wide{width:min(700px,calc(100vw - 8px));}",
             "#lt-quick-panel .lt-craft-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0fr);height:100%;min-height:0;gap:0;transition:grid-template-columns .28s ease,gap .28s ease;}",
             "#lt-quick-panel .lt-craft-layout:has(.is-open){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}",
@@ -1113,9 +1146,9 @@
             "@media(prefers-reduced-motion:reduce){#lt-quick-panel,#lt-quick-panel .lt-craft-layout,#lt-quick-panel .lt-craft-side{transition:none!important;}}",
             "#lt-quick-panel .lt-has-side .lt-craft-items{padding-right:12px;}",
             "#lt-quick-panel .lt-craft-items{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;}",
-            "#lt-quick-panel .lt-craft-side{opacity:1;transform:translateX(0);transition:opacity .28s ease,transform .28s ease,visibility .28s,padding .28s;display:flex;flex:1;min-width:0;flex-direction:column;border-left:1px solid var(--lt-border);padding-left:12px;overflow-y:auto;overflow-x:hidden;color:var(--lt-text);font-size:12px;}",
+            "#lt-quick-panel .lt-craft-side{opacity:1;transform:translateX(0);transition:opacity .28s ease,transform .28s ease,visibility .28s,padding .28s;display:flex;flex:1;min-width:0;flex-direction:column;border-left:1px solid var(--lt-border);padding-left:12px;overflow-y:auto;overflow-x:hidden;color:var(--lt-text);font-size:calc(12px + 2pt);}",
             "#lt-quick-panel .lt-craft-side [role=status]{margin:12px 0;color:var(--lt-accent-light);}",
-            "#lt-quick-panel .lt-craft-side .lt-footer{padding:12px 0;margin-top:auto;}",
+            "#lt-quick-panel .lt-craft-side .lt-footer{padding:8px 0;margin-top:auto;}",
             "#lt-quick-panel .lt-btn-cancel{order:100;}",
             "#lt-quick-panel .lt-single-craft-page.lt-has-side > .lt-footer{display:none;}",
             "#lt-quick-panel canvas{position:static;inset:auto;margin:0;padding:0;transform:none;max-width:none;max-height:none;}",
@@ -1137,11 +1170,11 @@
             "#lt-quick-panel .ltp-page.ltp-underlay{visibility:visible;opacity:1;}",
 
             // ── Quick Panel Header ──
-            "#lt-quick-panel .ltq-hdr{touch-action:none;background:var(--lt-header-grad);color:#fff;font-size:13px;font-weight:600;padding:8px 12px;cursor:move;display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.12),inset 0 -1px 0 rgba(0,0,0,0.15);}",
+            "#lt-quick-panel .ltq-hdr{touch-action:none;background:var(--lt-header-grad);color:#fff;font-size:calc(13px + 2pt);font-weight:600;padding:8px 12px;cursor:move;display:flex;align-items:center;justify-content:space-between;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.12),inset 0 -1px 0 rgba(0,0,0,0.15);}",
             "#lt-quick-panel .ltq-hdr::before{content:'';position:absolute;top:0;left:-100%;width:40%;height:100%;background:linear-gradient(to right,transparent,rgba(255,255,255,0.1),transparent);animation:lt-shimmer 6s ease-in-out infinite;pointer-events:none;}",
-            "#lt-quick-panel .ltq-hdr .ltq-title{pointer-events:none;position:relative;z-index:1;font-size:13px;letter-spacing:0.03em;text-shadow:0 1px 2px rgba(0,0,0,0.2);}",
+            "#lt-quick-panel .ltq-hdr .ltq-title{pointer-events:none;position:relative;z-index:1;font-size:calc(13px + 2pt);letter-spacing:0.03em;text-shadow:0 1px 2px rgba(0,0,0,0.2);}",
             "#lt-quick-panel .ltq-hdr .ltq-hdr-btns{display:flex;align-items:center;gap:2px;position:relative;z-index:1;}",
-            "#lt-quick-panel .ltq-hdr .ltq-icon-btn{cursor:pointer;opacity:0.55;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);background:none;border:none;color:#fff;padding:5px;border-radius:6px;display:flex;align-items:center;justify-content:center;}",
+            "#lt-quick-panel .ltq-hdr .ltq-icon-btn{cursor:pointer;opacity:0.65;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);background:none;border:none;color:#fff;padding:5px;border-radius:6px;display:flex;align-items:center;justify-content:center;}",
             "#lt-quick-panel .ltq-hdr .ltq-icon-btn:hover{opacity:1;background:rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.1);}",
             "#lt-quick-panel .ltq-hdr .ltq-icon-btn:active{transform:scale(0.9);}",
             "#lt-quick-panel .ltq-hdr .ltq-icon-btn svg{width:16px;height:16px;}",
@@ -1157,30 +1190,30 @@
 
             // ── Action Grid (2-column, draggable) ──
             "#lt-quick-panel .ltq-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;}",
-            "#lt-quick-panel .ltq-action{background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));color:var(--lt-text-secondary,#b8c8e0);border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:8px;padding:7px 4px 6px;font-size:10.5px;cursor:pointer;text-align:center;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;font-weight:500;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
+            "#lt-quick-panel .ltq-action{background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.04)),rgba(255,255,255,0.01));color:var(--lt-text-secondary,#b8c8e0);border:1px solid var(--lt-border,rgba(255,255,255,0.06));border-radius:8px;padding:7px 4px 6px;font-size:calc(10.5px + 2pt);cursor:pointer;text-align:center;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;font-weight:500;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
             "#lt-quick-panel .ltq-action::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--lt-accent);opacity:0.2;transition:opacity 0.18s;}",
             "#lt-quick-panel .ltq-action:hover{background:linear-gradient(180deg,var(--lt-surface-hover),var(--lt-surface,rgba(255,255,255,0.02)));border-color:var(--lt-border-hover);color:var(--lt-accent-light);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06),0 4px 12px var(--lt-accent-glow);}",
             "#lt-quick-panel .ltq-action:hover::before{opacity:0.6;}",
             "#lt-quick-panel .ltq-action:active{transform:scale(0.94);}",
-            "#lt-quick-panel .ltq-action .ltq-action-icon{width:18px;height:18px;color:var(--lt-accent);opacity:0.75;transition:all 0.18s;}",
+            "#lt-quick-panel .ltq-action .ltq-action-icon{width:18px;height:18px;color:var(--lt-accent);opacity:0.85;transition:all 0.18s;}",
             "#lt-quick-panel .ltq-action .ltq-action-icon svg{width:100%;height:100%;}",
             "#lt-quick-panel .ltq-action:hover .ltq-action-icon{opacity:1;transform:scale(1.08);}",
-            "#lt-quick-panel .ltq-action .ltq-label{font-size:10.5px;line-height:1.15;}",
+            "#lt-quick-panel .ltq-action .ltq-label{font-size:calc(10.5px + 2pt);line-height:1.15;}",
 
             // ── Drag-over state ──
             "#lt-quick-panel .ltq-action.ltq-dragging{opacity:0.25;}",
 
             // ── Section Label ──
-            "#lt-quick-panel .ltq-section{font-size:10px;font-weight:600;color:var(--lt-text-faint,#5a4a7a);text-transform:uppercase;letter-spacing:0.12em;display:flex;align-items:center;gap:8px;margin:6px 2px 3px;}",
+            "#lt-quick-panel .ltq-section{font-size:calc(10px + 2pt);font-weight:600;color:var(--lt-text-faint,#5a4a7a);text-transform:uppercase;letter-spacing:0.12em;display:flex;align-items:center;gap:8px;margin:6px 2px 3px;}",
             "#lt-quick-panel .ltq-section::after{content:'';flex:1;height:1px;background:linear-gradient(to right,var(--lt-border,rgba(255,255,255,0.06)),transparent);}",
 
             // ── Toggle Row ──
-            "#lt-quick-panel .ltq-toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.03)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.05));border-radius:8px;font-size:11.5px;color:var(--lt-text-secondary,#a0b0c8);cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);}",
+            "#lt-quick-panel .ltq-toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.03)),rgba(255,255,255,0.01));border:1px solid var(--lt-border,rgba(255,255,255,0.05));border-radius:8px;font-size:calc(11.5px + 2pt);color:var(--lt-text-secondary,#a0b0c8);cursor:pointer;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);}",
             "#lt-quick-panel .ltq-toggle:hover{background:linear-gradient(180deg,var(--lt-surface-hover),var(--lt-surface,rgba(255,255,255,0.02)));border-color:var(--lt-border-hover);color:var(--lt-accent-light);}",
             "#lt-quick-panel .ltq-toggle:active{transform:scale(0.98);}",
             "#lt-quick-panel .ltq-toggle.on{border-color:var(--lt-border-hover);color:var(--lt-accent-light);background:linear-gradient(180deg,var(--lt-surface-hover),var(--lt-surface,rgba(255,255,255,0.01)));box-shadow:inset 0 1px 0 rgba(255,255,255,0.04),inset 2px 0 0 var(--lt-accent);}",
             "#lt-quick-panel .ltq-toggle-label{display:flex;align-items:center;gap:8px;}",
-            "#lt-quick-panel .ltq-toggle-icon{width:16px;height:16px;color:var(--lt-accent);opacity:0.65;transition:opacity 0.18s;}",
+            "#lt-quick-panel .ltq-toggle-icon{width:16px;height:16px;color:var(--lt-accent);opacity:0.75;transition:opacity 0.18s;}",
             "#lt-quick-panel .ltq-toggle-icon svg{width:100%;height:100%;}",
             "#lt-quick-panel .ltq-toggle.on .ltq-toggle-icon{opacity:1;}",
 
@@ -1192,9 +1225,9 @@
 
             // ═══ 设置面板样式 ═══════════════════════════════════════════════════
             ".lt-settings{display:flex;flex-direction:column;gap:20px;padding:4px 0;}",
-            ".lt-settings-label{font-size:10px;font-weight:600;color:var(--lt-text-dim,#6a8ab0);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:10px;}",
+            ".lt-settings-label{font-size:calc(13px + 2pt);font-weight:600;color:var(--lt-text-dim,#6a8ab0);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:10px;}",
             ".lt-theme-row{display:flex;gap:10px;}",
-            ".lt-theme-option{flex:1;padding:16px 8px;border-radius:12px;border:2px solid var(--lt-border,rgba(255,255,255,0.08));background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.03)),rgba(255,255,255,0.01));cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;color:var(--lt-text-secondary,#b8c8e0);font-size:12px;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
+            ".lt-theme-option{flex:1;padding:16px 8px;border-radius:12px;border:2px solid var(--lt-border,rgba(255,255,255,0.08));background:linear-gradient(180deg,var(--lt-surface,rgba(255,255,255,0.03)),rgba(255,255,255,0.01));cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;transition:all 0.18s cubic-bezier(0.16,1,0.3,1);font-family:inherit;color:var(--lt-text-secondary,#b8c8e0);font-size:calc(12px + 2pt);font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,0.03);}",
             ".lt-theme-option:hover{border-color:var(--lt-border-hover);background:var(--lt-surface-hover);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 2px 8px var(--lt-accent-glow);}",
             ".lt-theme-option.selected{border-color:var(--lt-accent);background:var(--lt-surface-hover);color:var(--lt-accent-light);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 0 0 1px var(--lt-accent-glow),0 2px 12px var(--lt-accent-glow);}",
             ".lt-theme-option svg{width:22px;height:22px;}",
@@ -1240,7 +1273,7 @@
     // Owns all scrollbars in the toolbox, including dynamically mounted textarea fields.
     // No wrappers are inserted around content, so page/flex layout remains unchanged.
     function setupToolScrollbars(panel) {
-        const selector = '.ltq-body,.lt-content,.lt-craft-items,.lt-craft-side,textarea';
+        const selector = '.ltq-body,.lt-content,.lt-craft-items,.lt-craft-side,.lt-craft-chips,.lt-craft-props-list,textarea';
         const layer = document.createElement('div'); layer.className = 'lt-scroll-layer'; panel.append(layer);
         const entries = new Map();
         let queued = false, dead = false, sequence = 0, animateUntil = 0;
@@ -1313,7 +1346,8 @@
                 entry.travel = height - thumbHeight;
                 // Full-width pages share the panel's right gutter. Only the left column
                 // of an expanded editor and textareas own an internal scrollbar gutter.
-                const internal = host.tagName === 'TEXTAREA' ||
+                const internal = host.tagName === 'TEXTAREA' || host.matches('.lt-craft-chips,.lt-craft-props-list') ||
+                    (host.classList.contains('lt-craft-side') && host.closest('.lt-props-editing')) ||
                     (host.classList.contains('lt-craft-items') && host.closest('.lt-has-side'));
                 const frame = internal ? host : host.closest('.ltp-page') || host;
                 const right = frame.getBoundingClientRect().right;
@@ -1575,7 +1609,10 @@
             phoneHeaderEls.view.innerHTML = top.viewToggle.icon();
             phoneHeaderEls.view.title = top.viewToggle.title();
         }
-        toolPanelEl.classList.toggle('ltp-wide', !!top?.el.querySelector('.lt-craft-side.is-open'));
+        const propsOpen = !!top?.el.querySelector('.lt-craft-props.is-open');
+        const sideOpen = !!top?.el.querySelector('.lt-craft-side.is-open');
+        toolPanelEl.classList.toggle('ltp-wide', sideOpen || propsOpen);
+        toolPanelEl.classList.toggle('ltp-props', sideOpen && propsOpen);
         if (top) top.el.classList.toggle('lt-has-side', !!top.el.querySelector('.lt-craft-side.is-open'));
         if (phonePages.length > 0) {
             toolPanelEl.classList.add('ltp-sub');
@@ -1635,6 +1672,8 @@
     function phoneBack() {
         if (!phonePages.length) return;
         const side = phonePages.at(-1).el.querySelector('.lt-craft-side.is-open');
+        const props = phonePages.at(-1).el.querySelector('.lt-craft-props.is-open [data-action="props-cancel"]');
+        if (props) { props.click(); return; }
         if (side) { setCraftSideOpen(side, false); return; }
         popPage(phonePages[phonePages.length - 1].el, true);
     }
@@ -2402,8 +2441,11 @@
         return items;
     }
 
+    const craftPropMap = () => typeof CraftingPropertyMap !== 'undefined' ? CraftingPropertyMap : null;
+    const craftPropFits = (name, asset) => !!craftPropMap()?.get(name)?.(asset);
+
     function craftForEdit(item, values) {
-        return Object.assign({
+        const craft = Object.assign({
             Color: Array.isArray(item.Color) ? item.Color.join(',') : typeof item.Color === 'string' ? item.Color : '',
             Lock: '', Effects: {},
         }, structuredClone(item.Craft || {}), {
@@ -2411,9 +2453,87 @@
             Item: item.Asset.Name,
             MemberName: Player.Nickname || Player.Name || '', MemberNumber: Player.MemberNumber,
         });
+        if (values.effects) { // null = untouched, keep the item's own
+            craft.Effects = Object.fromEntries(Object.entries(values.effects).filter(([key]) => craftPropFits(key, item.Asset)));
+            delete craft.Property; // legacy field would be converted back into Effects
+        }
+        return craft;
     }
 
-    function createCraftFields(craft = {}) {
+    // Property box (in the form) plus the picker panel (appended to host, right of the form).
+    function createCraftProps(craft, { assets, host, batch }) {
+        const make = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; if (text) el.textContent = text; return el; };
+        let effects = { ...(craft.Effects || {}) }, draft = {}, changed = false;
+        if (craft.Property && craft.Property !== 'Normal' && craftPropMap()?.has(craft.Property)) effects[craft.Property] ||= 1;
+        const texts = typeof TextPrefetch === 'function' ? TextPrefetch('Room', 'Crafting') : null;
+        const label = (kind, key) => {
+            const value = texts?.get(kind + key);
+            return value && !value.includes(kind + key) ? value : kind === 'Property' ? key : '';
+        };
+        const section = make('div', 'lt-craft-props-section'), box = make('div', 'lt-craft-chips');
+        const panel = make('div', 'lt-craft-props'); panel.hidden = true;
+        const list = make('div', 'lt-craft-props-list');
+        const renderBox = () => {
+            const chips = Object.entries(effects).filter(([, n]) => n > 0).map(([key, n]) => {
+                const chip = make('span', 'lt-craft-chip', label('Property', key)); chip.title = label('Description', key);
+                if (n > 1) chip.append(make('span', 'lt-craft-chip-plus', '+'));
+                return chip;
+            });
+            box.replaceChildren(...(chips.length ? chips : [make('span', 'lt-craft-chips-empty', t('craftPropsNone'))]));
+        };
+        const canAdd = key => {
+            if (!assets.some(asset => craftPropFits(key, asset))) return false;
+            const next = { ...draft, [key]: (draft[key] || 0) + 1 };
+            return Object.keys(next).filter(k => next[k]).every(k => CraftingCheckEffectsPrerequisite({ Effects: next }, k))
+                && Object.values(next).filter(Boolean).length <= 2;
+        };
+        const renderList = () => {
+            const top = list.scrollTop;
+            const rows = [...(craftPropMap()?.keys() || [])].filter(key => key !== 'Normal').map(key => {
+                const value = draft[key] || 0, fits = assets.filter(asset => craftPropFits(key, asset)).length;
+                const row = make('div', 'lt-craft-prop' + (value ? ' selected' : canAdd(key) ? '' : ' unavailable')); row.dataset.prop = key;
+                const name = make('span', 'lt-craft-prop-name', label('Property', key) + (batch ? ` (${fits}/${assets.length})` : ''));
+                row.title = label('Description', key);
+                const step = (delta, sign, disabled) => {
+                    const button = make('button', 'lt-craft-step', sign); button.type = 'button'; button.disabled = disabled;
+                    button.setAttribute('aria-label', label('Property', key) + ' ' + sign);
+                    button.onclick = () => { if (value + delta > 0) draft[key] = value + delta; else delete draft[key]; renderList(); };
+                    return button;
+                };
+                row.append(name, step(-1, '−', !value), make('span', 'lt-craft-prop-value', '×' + value), step(1, '+', !canAdd(key)));
+                return row;
+            });
+            list.replaceChildren(...rows); list.scrollTop = top;
+        };
+        const setOpen = open => {
+            const page = host.closest('.ltp-page'); if (!page) return;
+            panel.hidden = !open; panel.classList.toggle('is-open', open);
+            page.classList.toggle('lt-props-editing', open);
+            const items = host.querySelector('.lt-craft-items'); if (items) items.inert = open;
+            if (open && toolPanelEl) {
+                const width = Math.min(batch ? 702 : 962, innerWidth - 6);
+                toolPanelEl.style.left = Math.max(4, Math.min(toolPanelEl.getBoundingClientRect().left, innerWidth - width - 4)) + 'px';
+            }
+            updatePhoneHeader();
+        };
+        const cancel = makeToolButton(t('craftPropsCancel'), () => setOpen(false));
+        cancel.dataset.action = 'props-cancel';
+        const confirm = makeToolButton(t('confirm'), () => { effects = { ...draft }; changed = true; renderBox(); setOpen(false); }, true);
+        confirm.dataset.action = 'props-confirm';
+        const actions = makeButtonRow(); actions.classList.add('lt-craft-props-actions'); actions.append(confirm, cancel);
+        panel.append(make('div', 'lt-settings-label', t('craftPropsTitle')));
+        if (batch) panel.append(make('div', 'lt-craft-props-hint', t('craftPropsHint')));
+        panel.append(list, actions);
+        const open = makeToolButton(t('craftProps'), () => { draft = { ...effects }; renderList(); setOpen(true); });
+        open.dataset.action = 'props-open'; open.disabled = !craftPropMap();
+        section.append(open, box);
+        host.querySelector(':scope > .lt-craft-props')?.remove();
+        host.append(panel); renderBox();
+        texts?.loadedPromise?.then(() => { renderBox(); if (!panel.hidden) renderList(); });
+        return { section, read: () => changed ? { ...effects } : null };
+    }
+
+    function createCraftFields(craft, propsOptions) {
         const root = document.createElement('div'); root.className = 'lt-settings lt-craft-fields';
         const field = (label, element) => {
             const wrapper = document.createElement('label'); wrapper.className = 'lt-settings-label';
@@ -2429,7 +2549,7 @@
         root.insertBefore(descriptionGroup, description.parentElement);
         descriptionGroup.append(description.parentElement);
         description.maxLength = codec?.Encode && codec?.Decode ? 398 : 200;
-        description.rows = 5; description.value = decodedDescription;
+        description.rows = 4; description.value = decodedDescription;
         const counter = document.createElement('div'); counter.className = 'lt-craft-count';
         const count = document.createElement('span');
         const info = document.createElement('span'); info.className = 'lt-craft-info'; info.textContent = 'i';
@@ -2439,7 +2559,8 @@
         updateCount();
         description.oninput = () => { description.setCustomValidity(''); updateCount(); };
         const privateInput = document.createElement('input'); privateInput.type = 'checkbox'; privateInput.checked = !!craft.Private;
-        const privateLabel = document.createElement('label'); privateLabel.className = 'lt-checkbox-label'; privateLabel.append(privateInput, document.createTextNode(t('craftPrivate'))); root.append(privateLabel);
+        const privateLabel = document.createElement('label'); privateLabel.className = 'lt-checkbox-label'; privateLabel.append(privateInput, document.createTextNode(t('craftPrivate'))); root.prepend(privateLabel);
+        const props = createCraftProps(craft, propsOptions); root.append(props.section);
         return { root, focus() { name.focus({ preventScroll: true }); }, read() {
             if (!name.value.trim()) { name.focus(); return null; }
             let value = description.value.trim();
@@ -2452,21 +2573,23 @@
                 }
                 value = encoded;
             }
-            return { name: name.value.trim(), description: value, private: privateInput.checked };
+            return { name: name.value.trim(), description: value, private: privateInput.checked, effects: props.read() };
         } };
     }
 
     // craft 编辑表单：名称 / 描述 / 私有 → resolve({name, description, private}) 或 null
-    function requestCraftEdit() {
+    function requestCraftEdit(assets) {
         return new Promise(resolve => {
             let done = false;
-            const fields = createCraftFields();
+            const layout = document.createElement('div'); layout.className = 'lt-craft-batch';
+            const fields = createCraftFields({}, { assets, host: layout, batch: true });
+            layout.prepend(fields.root);
             const confirm = makeToolButton(t('confirm'), () => {
                 if (done) return;
                 const values = fields.read(); if (!values) return;
                 done = true; popPage(panel, false); resolve(values);
             }, true);
-            const panel = createPanel(t('craftEditTitle'), fields.root, confirm, {
+            const panel = createPanel(t('craftEditTitle'), layout, confirm, {
                 onClose: () => { if (!done) { done = true; resolve(null); } }
             });
             setTimeout(() => {
@@ -2510,7 +2633,8 @@
             preview.className = 'lt-craft-preview';
             preview.alt = item.Asset.Description || item.Asset.Name;
             preview.src = toolItemPreview(item.Asset);
-            const fields = createCraftFields(item.Craft || { Name: item.Asset.Description || item.Asset.Name });
+            const fields = createCraftFields(item.Craft || { Name: item.Asset.Description || item.Asset.Name },
+                { assets: [item.Asset], host: layout });
             const status = document.createElement('div'); status.setAttribute('role', 'status');
             const footer = makeFooter(); footer.classList.add('lt-footer');
             function draft() {
@@ -2601,7 +2725,8 @@
         }));
         if (!restraints.length) { ChatRoomSendLocal(getNickname(target) + " " + t('craftNoItem') + "！"); return; }
         await requestItemSelection(t('craftPickTitle') + " — " + getNickname(target), target, restraints, async selected => {
-            const craft = await requestCraftEdit();
+            const C = resolveToolTarget(target);
+            const craft = await requestCraftEdit(selected.map(group => C && InventoryGet(C, group)?.Asset).filter(Boolean));
             if (disposed || !craft) return false;
             const current = resolveToolTarget(target);
             if (!current) { ChatRoomSendLocal(t('notInRoom')); return false; }

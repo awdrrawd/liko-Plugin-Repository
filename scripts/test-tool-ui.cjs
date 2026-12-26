@@ -201,6 +201,31 @@ const instrumented = source.replace("    initialize().catch(error => { console.e
         assert.equal(exported.Name,'New name'); assert.equal(exported.Partial,false); assert.equal(exported.MemberNumber,undefined);
         assert.equal(exported.Description,craft.Description);
         assert.equal(await side.locator('[role=status]').textContent(),'Copied. Import in Crafting.');
+        await page.evaluate(()=>{
+            window.CraftingPropertyMap=new Map([['Normal',()=>true],['Large',()=>true],['Secure',()=>true],['Loose',()=>true],['Arousing',()=>false]]);
+            window.CraftingCheckEffectsPrerequisite=(c,k)=>c.Effects[k]<=2 && !(k==='Secure'&&c.Effects.Loose) && !(k==='Loose'&&c.Effects.Secure);
+        });
+        await itemRow.click();
+        const props = panel.locator('.lt-craft-props'), row = key => props.locator(`[data-prop="${key}"]`);
+        await side.locator('[data-action="props-open"]').click();
+        assert.equal(await side.locator('.lt-footer').isVisible(),false);
+        assert.equal(await row('Arousing').getByRole('button').last().isDisabled(),true);
+        await row('Secure').getByRole('button').last().click(); await row('Secure').getByRole('button').last().click();
+        assert.equal(await row('Secure').getByRole('button').last().isDisabled(),true);
+        assert.equal(await row('Loose').getByRole('button').last().isDisabled(),true);
+        assert.match(await row('Secure').getAttribute('class'),/selected/);
+        assert.match(await row('Arousing').getAttribute('class'),/unavailable/);
+        assert.match(await row('Loose').getAttribute('class'),/unavailable/);
+        await page.waitForTimeout(400);
+        const a = await side.boundingBox(), b = await props.boundingBox();
+        assert.ok(b.x > a.x && Math.abs(b.y - a.y) < 30, 'property panel sits right of the form');
+        await page.screenshot({path:path.join(screenshotDir,'props.png')});
+        await props.locator('[data-action="props-confirm"]').click();
+        assert.equal(await side.locator('.lt-craft-chip').filter({hasText:'Secure'}).locator('.lt-craft-chip-plus').textContent(),'+');
+        await side.getByRole('button',{name:'Confirm',exact:true}).click();
+        assert.deepEqual(await page.evaluate(()=>Player.Appearance[0].Craft.Effects),{Large:1,Secure:2});
+        await side.locator('[data-action="props-open"]').click(); await panel.locator('.ltq-back').click();
+        assert.equal(await props.isVisible(),false); assert.equal(await side.isVisible(),true);
         const editedDescription='Updated extended description. '.repeat(10).trim();
         await side.locator('textarea').fill(editedDescription);
         await side.getByRole('button',{name:'Confirm',exact:true}).click();
@@ -290,6 +315,7 @@ const instrumented = source.replace("    initialize().catch(error => { console.e
         await page.evaluate(()=>testTool.openCraftTargetPicker(Player));
         await panel.getByRole('button',{name:'Batch edit',exact:true}).click();
         await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) .lt-btn-list button').first().click();
+        await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) .lt-btn-list button').nth(1).click();
         await panel.getByRole('button',{name:'Confirm',exact:true}).click();
         await page.waitForTimeout(350);
         const stack=await page.evaluate(()=>({count:testTool.pages.length,scroll:document.querySelector('.ltp-viewport').scrollLeft,leaving:document.querySelectorAll('.ltp-leave').length}));
@@ -297,12 +323,23 @@ const instrumented = source.replace("    initialize().catch(error => { console.e
         await page.screenshot({path:path.join(screenshotDir,'batch-form.png')});
         await panel.locator('.ltq-back').click();
         await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) .lt-item-picker').waitFor({state:'visible'});
-        assert.equal(await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) .lt-list-btn.selected').count(),1);
+        assert.equal(await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) .lt-list-btn.selected').count(),2);
         await activePage.getByRole('button',{name:'Confirm',exact:true}).click();
         await panel.locator('.ltp-page:not(.ltp-covered):not(.ltp-leave) input[type=text]').fill('Batch new name');
+        // Secure fits only the first item: the second one must drop it.
+        await page.evaluate(()=>{const first=Player.Appearance[0].Asset; CraftingPropertyMap.set('Secure',asset=>asset===first);});
+        await activePage.locator('[data-action="props-open"]').click();
+        assert.equal(await activePage.locator('.lt-footer:visible').count(),0);
+        assert.match(await activePage.locator('[data-prop="Secure"]').textContent(),/\(1\/2\)/);
+        await activePage.locator('[data-prop="Secure"]').getByRole('button').last().click();
+        await page.waitForTimeout(400);
+        await page.screenshot({path:path.join(screenshotDir,'batch-props.png')});
+        await activePage.locator('[data-action="props-confirm"]').click();
         await activePage.getByRole('button',{name:'Confirm',exact:true}).click();
         await panel.getByRole('button',{name:'Batch edit',exact:true}).waitFor({state:'visible'});
         assert.equal(await page.evaluate(()=>Player.Appearance[0].Craft.Name),'Batch new name');
+        const batchEffects = await page.evaluate(()=>Player.Appearance.slice(0,2).map(item=>item.Craft.Effects));
+        assert.equal(batchEffects[0].Secure,1); assert.equal(batchEffects[1].Secure,undefined);
         // Cancel exits the whole feature while Back above retained the selection page.
         await panel.getByRole('button',{name:'Batch edit',exact:true}).click();
         await activePage.locator('.lt-btn-list button').first().click();
