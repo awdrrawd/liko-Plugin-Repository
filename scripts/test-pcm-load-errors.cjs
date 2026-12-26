@@ -72,8 +72,5 @@ vm.runInContext([
     assert.equal(JSON.parse(stored.last).message, 'plain', '沒有 detail 時維持原本格式');
     ctx.rememberPluginError('p1', Object.assign(new Error('x'), { detail: 'd'.repeat(900) }), 'load');
     assert.ok(JSON.parse(stored.last).message.length <= 500);
-
-    // 不能用 hook 註冊的空 catch 吞掉錯誤
-    assert.doesNotMatch(source, /hookFunction\(fn, pri, cb\); \} catch\(e\) \{\} \}/);
     console.log('PCM load failure details are preserved.');
 })().catch(e => { console.error(e); process.exit(1); });

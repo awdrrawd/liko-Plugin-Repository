@@ -132,8 +132,5 @@ function clock() {
     assert.equal(music('ChatRoomCustomized'),false);
     music('ChatRoomData=null;musicPlayer.isPanelVisible=true');
     assert.equal(music("invoke('AudioBackgroundMusicPlay')"),42);
-    for(const name of ['playNext','playPrevious','togglePlay']) {
-        assert.doesNotMatch(extract(name),/ChatRoomCustomizationClear|ChatRoomCustomized\s*=/);
-    }
     console.log('CMC lifecycle, transaction, sync, stale-playback and R132 music takeover checks passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

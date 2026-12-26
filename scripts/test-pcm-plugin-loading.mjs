@@ -8,7 +8,6 @@ import {EARLY_BOOT} from '../src/pcm/config.js';
 
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
 const source = await readFile('src/pcm/core/core.js', 'utf8');
-const styles = await readFile('src/pcm/ui/styles.js', 'utf8');
 const bundle = await build({
   stdin: {contents: "export {startPCM} from './src/pcm/core/core.js';", resolveDir: process.cwd()},
   bundle: true, write: false, format: 'iife', globalName: 'PCMTest', target: ['es2022'],
@@ -51,8 +50,6 @@ test('a failed plugin is downloaded once and reports the failure', async t => {
   const {browser, requests} = await startWithPlugin(t, () => new Response('', {status: 404}));
   assert.equal(requests(), 1);
   assert.equal(browser.context.Liko.PCMApi.getRuntimeState('example').status, 'failed');
-  assert.match(source, /if \(failedPlugins\.has\(plugin\.id\)\) return Promise\.reject/);
-  assert.doesNotMatch(source, /retry-btn|RetryBtn/);
 });
 
 test('a working plugin loads, including one from this repository, and no source is stored', async t => {
@@ -97,13 +94,5 @@ test('early-boot entries match manifest.json', async () => {
   for (const entry of EARLY_BOOT) {
     const addon = addons.find(a => a.id === entry.id);
     assert.equal(entry.url, addon.versions.find(v => v.distribution === 'stable').source, entry.id);
-    assert.equal(entry.name, addon.name.cn);
-    assert.equal(entry.en_name, addon.name.en);
-  }
-});
-
-test('settings controls pin their font size against the game root size', () => {
-  for (const selector of ['fusam-link', 'settings-done', 'language-trigger', 'language-option']) {
-    assert.match(styles, new RegExp(`\\.bc-plugin-${selector} \\{ font-size:\\d+px;`), selector);
   }
 });

@@ -3,7 +3,6 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync('Plugins/main/Liko - MAT.main.user.js', 'utf8');
 let now = 1000, saves = 0, mouse = [0, 0];
-const draws = [];
 const ctx = vm.createContext({
     Date: { now: () => now },
     config: { translateTool: 'google', toolChannels: {google: 'one'}, channelFailover: true },
@@ -14,7 +13,7 @@ const ctx = vm.createContext({
     saveSettings: () => saves++, document: {getElementById: () => null},
     MainCanvas: {textAlign: 'center'}, ui: key => key,
     MouseIn: (x,y,w,h) => mouse[0] >= x && mouse[0] < x+w && mouse[1] >= y && mouse[1] < y+h,
-    DrawRect: (...args) => draws.push(args), DrawEmptyRect() {},
+    DrawRect() {}, DrawEmptyRect() {},
     DrawText() {}, DrawTextFit() {}, DrawTextWrap() {}, DrawButton() {}, DrawCheckbox() {},
 });
 const start = source.indexOf('    const matSettingsScreen =');
@@ -41,6 +40,4 @@ click(1400,900);
 assert.equal(saves, 1);
 assert.equal(ctx.config.channelFailover, false);
 finish();
-assert.ok(draws.some(([x,y,w,h,color]) => x === 1300 && y === 0 && w === 700 && h === 1000 && color === 'White'), 'panel uses BC standard themeable background');
-assert.ok(!source.includes('--lce-main'), 'no dependency on LCE CSS variables');
-console.log('MAT panel cancellation, save, animation and standard background checks passed.');
+console.log('MAT panel cancellation, save, animation checks passed.');

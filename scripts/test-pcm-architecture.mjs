@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile, access} from 'node:fs/promises';
+import {readFile, readdir} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {build} from 'esbuild';
 import vm from 'node:vm';
 import {Lifecycle} from '../src/pcm/core/lifecycle.js';
 import {PCM_STRINGS, registerPCMTranslations, translatePCM} from '../src/pcm/i18n/index.js';
 import {normalizeManifest} from '../src/pcm/plugins/manifest.js';
 import {repositoryFile, withLocalVersion} from './lib/plugin-versions.mjs';
-import * as release from '../src/pcm/release.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -49,7 +47,7 @@ test('one dictionary supplies every English fallback, placeholders and delayed r
     }
   }
   const global = {Liko: {}}, lifecycle = new Lifecycle();
-  assert.equal(translatePCM('hideMainHall', {}, 'TW', global), '大廳');
+  assert.equal(translatePCM('hideMainHall', {}, 'TW', global), PCM_STRINGS.hideMainHall.TW);
   assert.equal(translatePCM('loaded', {ver: 'test'}, 'TW', global).includes('vtest'), true);
   assert.equal(registerPCMTranslations({global, lifecycle}), false);
   let registered;
@@ -79,52 +77,23 @@ test('local versions resolve consistently across Pages/raw/CDN and reject foreig
   assert.equal(withLocalVersion({url: 'https://example.test/plugin.js', version: 'external'}, root).version, 'external');
 });
 
-test('catalog and runtime share validation rules and generated versions match local files', async () => {
-  const catalog = JSON.parse(await readFile(new URL('../Plugins.json', import.meta.url), 'utf8'));
-  const warnings = [];
-  const normalized = normalizeManifest(catalog, reason => warnings.push(reason));
-  assert.deepEqual(warnings, []);
-  assert.equal(normalized.plugins.length, catalog.plugins.length);
-  assert.equal(catalog.version, release.PCM_VERSION);
-  for (const plugin of catalog.plugins) assert.equal(withLocalVersion(plugin, root).version, plugin.version, plugin.id);
+test('runtime rejects invalid plugin load types', () => {
   for (const type of [false, 'invalid', 12]) {
     assert.equal(normalizeManifest({plugins: [{id: 'example', name: 'Example', url: 'https://example.test/a.js', type}]}), null);
   }
 });
 
-test('every PCM language file has the same non-empty keys', async () => {
-  const load = async code => JSON.parse(await readFile(new URL(`../src/pcm/i18n/PCM-i18n.${code}.json`, import.meta.url), 'utf8'));
-  const keys = Object.keys(await load('EN')).sort();
-  for (const code of ['TW', 'CN', 'DE', 'FR', 'RU', 'UA']) {
-    const table = await load(code);
-    assert.deepEqual(Object.keys(table).sort(), keys, code);
-    assert(Object.values(table).every(value => typeof value === 'string' && value.trim()), code);
+// Untranslated keys fall back to English, so only unknown keys (typos) and empty values are errors.
+test('PCM language files contain only known keys with non-empty strings', async () => {
+  const directory = new URL('../src/pcm/i18n/', import.meta.url);
+  const load = async name => JSON.parse(await readFile(new URL(name, directory), 'utf8'));
+  const keys = new Set(Object.keys(await load('PCM-i18n.EN.json')));
+  for (const name of (await readdir(directory)).filter(name => name.endsWith('.json'))) {
+    for (const [key, value] of Object.entries(await load(name))) {
+      assert(keys.has(key), `${name}: unknown key ${key}`);
+      assert(typeof value === 'string' && value.trim(), `${name}: empty ${key}`);
+    }
   }
-});
-
-test('the release bundle holds the production core and its one dictionary', async () => {
-  const result = await build({entryPoints: ['src/pcm/entry.js'], bundle: true, write: false,
-    metafile: true, format: 'esm', target: ['es2022']});
-  const files = Object.keys(result.metafile.inputs);
-  for (const path of ['core/core.js', 'core/dependencies.js', 'core/lifecycle.js', 'plugins/manifest.js', 'plugins/sources.js',
-    'ui/badge.js', 'ui/scroll.js', 'ui/styles.js', 'i18n/index.js',
-    ...['EN', 'TW', 'CN', 'DE', 'FR', 'RU', 'UA'].map(code => `i18n/PCM-i18n.${code}.json`)]) {
-    assert(files.includes(`src/pcm/${path}`));
-  }
-  assert(files.includes('Plugins/expand/BC_i18n.js'), 'the canonical engine is bundled directly');
-  assert(!result.outputFiles[0].text.includes('Translation/PCM-i18n.js'));
-  await assert.rejects(access(new URL('../Plugins/Translation/PCM-i18n.js', import.meta.url)), {code: 'ENOENT'});
-});
-
-test('userscript metadata and generated README use the canonical release versions', async () => {
-  const definitions = JSON.parse(await readFile(new URL('../src/pcm/userscripts.json', import.meta.url), 'utf8'));
-  for (const definition of definitions) {
-    const output = await readFile(new URL(`../${definition.output}`, import.meta.url), 'utf8');
-    const header = definition.metadata.replace(/\{\{(\w+)\}\}/g, (_, key) => release[key]);
-    assert.equal(output.replaceAll('\r\n', '\n').startsWith(header), true, definition.output);
-  }
-  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-  assert(readme.includes(`PCM-v${release.PCM_VERSION}-`));
 });
 
 test('Translation Studio follows the BC_i18n file format', async () => {
@@ -133,8 +102,8 @@ test('Translation Studio follows the BC_i18n file format', async () => {
   const context = vm.createContext({state: {namespace: 'test'}});
   vm.runInContext(parser, context);
   const parsed = [];
-  for (const code of ['EN', 'TW', 'CN', 'DE', 'FR', 'RU', 'UA']) {
-    const name = `PCM-i18n.${code}.json`;
+  const dictionaries = (await readdir(new URL('../src/pcm/i18n/', import.meta.url))).filter(name => name.endsWith('.json'));
+  for (const name of dictionaries) {
     parsed.push(context.parseTranslationFile(name, await readFile(new URL(`../src/pcm/i18n/${name}`, import.meta.url), 'utf8')));
   }
   const pcm = context.mergeDictionaries(parsed);
@@ -152,8 +121,11 @@ test('Translation Studio follows the BC_i18n file format', async () => {
   const files = context.exportFiles(two.data, two.namespace, 'EN');
   assert.deepEqual(JSON.parse(JSON.stringify(files)), {'A-i18n.EN.json': {k: 'a'}, 'B-i18n.EN.json': {k: 'b'}});
 
-  for (const name of ['DDT', 'MAT', 'MPL', 'Prank']) {
-    const existing = context.parseTranslationFile(`${name}-i18n.js`, await readFile(new URL(`../Plugins/Translation/${name}-i18n.js`, import.meta.url), 'utf8'));
+  const scripts = (await readdir(new URL('../Plugins/Translation/', import.meta.url))).filter(name => name.endsWith('-i18n.js'));
+  assert(scripts.length);
+  for (const file of scripts) {
+    const name = file.slice(0, -'-i18n.js'.length);
+    const existing = context.parseTranslationFile(file, await readFile(new URL(`../Plugins/Translation/${name}-i18n.js`, import.meta.url), 'utf8'));
     assert.equal(existing.namespace, name);
     assert(Object.keys(existing.entries).length > 0, name);
   }

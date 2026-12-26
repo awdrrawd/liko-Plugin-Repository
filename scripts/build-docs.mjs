@@ -24,14 +24,19 @@ const iconOf = (plugin) => {
 };
 
 const md = (value = '') => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
-const tableRows = (items) => items.map((plugin) => {
-  const english = plugin.en_name && plugin.en_name !== plugin.name
-    ? `<br><sub>${md(plugin.en_name)}</sub>`
-    : '';
-  const version = plugin.version ? `v${md(plugin.version)}` : '持續更新';
-  const extra = plugin.additionalInfo ? `<br><sub>${md(plugin.additionalInfo)}</sub>` : '';
-  const website = plugin.website ? ` · [專案網站](${plugin.website})` : '';
-  return `| ${iconOf(plugin)} **${md(plugin.name)}**${english}<br>\`${md(plugin.id)}\` | ${md(plugin.description)}${extra} | ${version} | [安裝](${plugin.url})${website} |`;
+const texts = {
+  zh: {ongoing: '持續更新', install: '安裝', website: '專案網站'},
+  en: {ongoing: 'Rolling', install: 'Install', website: 'Project site'},
+};
+const tableRows = (items, language) => items.map((plugin) => {
+  const t = texts[language], en = language === 'en';
+  const name = en ? plugin.en_name || plugin.name : plugin.name;
+  const description = en ? plugin.en_description || plugin.description : plugin.description;
+  const info = en ? plugin.en_additionalInfo : plugin.additionalInfo;
+  const version = plugin.version ? `v${md(plugin.version)}` : t.ongoing;
+  const extra = info ? `<br><sub>${md(info)}</sub>` : '';
+  const website = plugin.website ? ` · [${t.website}](${plugin.website})` : '';
+  return `| ${iconOf(plugin)} **${md(name)}**<br>\`${md(plugin.id)}\` | ${md(description)}${extra} | ${version} | [${t.install}](${plugin.url})${website} |`;
 }).join('\n');
 
 const readme = `<div align="center">
@@ -46,6 +51,8 @@ const readme = `<div align="center">
 集中安裝、啟用與管理 Bondage Club 插件。建議優先使用 PCM；也保留書籤、控制台及單獨安裝方式。
 
 [立即安裝 PCM](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js) · [瀏覽插件網站](https://awdrrawd.github.io/liko-Plugin-Repository/)
+
+**繁體中文** | [English](README.en.md)
 
 </div>
 
@@ -89,19 +96,19 @@ import(\`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=
 
 | 插件 | 功能介紹 | 版本 | 連結 |
 |---|---|---:|---|
-${tableRows(groups.liko)}
+${tableRows(groups.liko, 'zh')}
 
 ### 社群插件
 
 | 插件 | 功能介紹 | 版本 | 連結 |
 |---|---|---:|---|
-${tableRows(groups.community)}
+${tableRows(groups.community, 'zh')}
 
 ### 修正補丁
 
 | 插件 | 功能介紹 | 版本 | 連結 |
 |---|---|---:|---|
-${tableRows(groups.hotfix)}
+${tableRows(groups.hotfix, 'zh')}
 
 ## 開發參考
 
@@ -147,6 +154,127 @@ npm run test:pcm      # 只跑 PCM 相關測試
 其他檢查：\`npm run validate\`（來源資料）、\`npm run check:urls\`（外部插件網址，需要網路）。
 
 ## 授權
+
+[MIT License](LICENSE)
+`;
+
+const readmeEn = `<div align="center">
+
+<img src="Images/PCM_ICON.png" alt="PCM icon" width="160">
+
+# Plugin Collection Manager (PCM)
+
+[![PCM](https://img.shields.io/badge/PCM-v${PCM_VERSION}-9F7AEA?style=for-the-badge)](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
+[![License](https://img.shields.io/badge/License-MIT-C084FC?style=for-the-badge)](LICENSE)
+
+Install, enable, and manage Bondage Club plugins in one place. PCM is recommended; bookmark, console, and individual installs also work.
+
+[Install PCM](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js) · [Browse the plugin site](https://awdrrawd.github.io/liko-Plugin-Repository/)
+
+[繁體中文](README.md) | **English**
+
+</div>
+
+## Install PCM
+
+### Recommended: userscript manager
+
+With Tampermonkey, Violentmonkey, or Userscripts installed, open the link below. PCM will then update automatically:
+
+### [👉 Install PCM here](https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js)
+
+In game, enter \`/pcm help\` for instructions or \`/pcm list\` to see plugin status.
+
+### Other ways to load PCM
+
+#### Bookmark
+
+Create a bookmark and paste this as its URL:
+
+\`\`\`javascript
+javascript:(function(){var s=document.createElement('script');s.src='https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?'+Date.now();s.type='text/javascript';s.crossOrigin='anonymous';document.head.appendChild(s)})();
+\`\`\`
+
+#### Browser console
+
+Open Developer Tools and paste this into the Console:
+
+\`\`\`javascript
+import(\`https://awdrrawd.github.io/liko-Plugin-Repository/PCM_Loader.user.js?v=\${(Date.now() / 10000).toFixed(0)}\`);
+\`\`\`
+
+#### Install plugins individually
+
+Without PCM, use the Install links in the tables below, or pick scripts from [Plugins](./Plugins).
+
+## Plugin collection
+
+${plugins.length} plugins: ${groups.liko.length} by Liko, ${groups.community.length} from the community, and ${groups.hotfix.length} hotfixes, covering chat, appearance, interaction, media, UI, and development.
+
+### Liko plugins
+
+| Plugin | Description | Version | Links |
+|---|---|---:|---|
+${tableRows(groups.liko, 'en')}
+
+### Community plugins
+
+| Plugin | Description | Version | Links |
+|---|---|---:|---|
+${tableRows(groups.community, 'en')}
+
+### Hotfixes
+
+| Plugin | Description | Version | Links |
+|---|---|---:|---|
+${tableRows(groups.hotfix, 'en')}
+
+## Developer references
+
+These documents are written in Chinese.
+
+- [BC plugin development guide](docs/BC插件開發指南.md)
+- [Custom scrollbars and drag scrolling](docs/自訂捲軸與拖曳捲動指南.md)
+- [Catalog maintenance](scripts/README.md): source files, build, and tests
+- [Build and CI](docs/README-CI.md)
+- [Manual i18n sync](docs/manual-i18n-sync.md)
+- Public APIs: [MAT translation API](docs/README-MAT-API.md), [media plugin API](docs/README-media-API.md)
+- [Maintenance audits](docs/maintenance-audits.md): compatibility and error visibility, with open items
+
+## Local testing
+
+Requires Node.js 24 (same as CI). Run these from the repository root:
+
+\`\`\`bash
+npm ci                # Install dependencies from package-lock.json
+npm run build         # Build PCM, catalog, READMEs, and site (rewrites generated files)
+npm test              # All Node tests (PCM tests included)
+npm run check:build   # Verify that clean rebuilds are identical
+\`\`\`
+
+Browser tests (download Chromium the first time):
+
+\`\`\`bash
+npx playwright install chromium
+npm run test:browser
+\`\`\`
+
+When only PCM changed, these are faster:
+
+\`\`\`bash
+npm run build:pcm     # Build PCM and loaders only
+npm run test:pcm      # Run PCM tests only
+\`\`\`
+
+To test in game:
+
+1. Run \`npm run build:pcm\`.
+2. Run \`node dev/serve-local.mjs\` (or \`run_dev.bat\` on Windows). The default port is 5175.
+3. Install \`PCM_Loader.local.user.js\`, disable the production loader, and reload the game.
+
+Other checks: \`npm run validate\` (source data) and \`npm run check:urls\` (external plugin URLs; needs network).
+
+## License
 
 [MIT License](LICENSE)
 `;
@@ -456,5 +584,6 @@ const html = `<!doctype html>
 `;
 
 writeFileSync(new URL('README.md', root), readme);
+writeFileSync(new URL('README.en.md', root), readmeEn);
 writeFileSync(new URL('index.html', root), html);
-console.log(`✅ README.md and index.html rebuilt from ${plugins.length} plugins`);
+console.log(`✅ README.md, README.en.md and index.html rebuilt from ${plugins.length} plugins`);

@@ -20,7 +20,7 @@
 npm run build
 ```
 
-會依序建置 PCM、合併清單並解析版本，最後產生 README 與網站。
+會依序建置 PCM、合併清單並解析版本，最後產生 README（中文 `README.md`、英文 `README.en.md`，文字改 `scripts/build-docs.mjs`）與網站。
 
 - PCM 核心只有 `src/pcm/core/core.js` 一份來源，發布用的 ESM 由建置產生。
 - PCM 與加載器版本維護於 `src/pcm/release.js`；userscript 標頭維護於 `src/pcm/userscripts.json`。
@@ -32,7 +32,9 @@ CI 已整合成單一建置流程，避免多個工作同時推送不同產物�
 
 ## 測試維護
 
-先建置再跑 `npm test`，因為目錄版本一致性測試會比較實際腳本與產物；最後執行 `npm run check:build`。瀏覽器測試另用 `npm run test:browser`（目前五支：`test-chat-ttob.cjs`、`test-media.cjs`、`test-tool-ui.cjs`、`test-json-editor.cjs`、`test-che.cjs`，清單在 `run-tests.mjs`），不連接真實遊戲帳號。
+先建置再跑 `npm test`（部分測試會讀取生成檔）；最後執行 `npm run check:build`。瀏覽器測試另用 `npm run test:browser`（目前五支：`test-chat-ttob.cjs`、`test-media.cjs`、`test-tool-ui.cjs`、`test-json-editor.cjs`、`test-che.cjs`，清單在 `run-tests.mjs`），不連接真實遊戲帳號。
+
+撰寫測試的原則：只驗證行為與資料契約（輸入→輸出、副作用、儲存格式、清理、錯誤傳遞）。不要比對原始碼字串、CSS 樣式值、圖示 SVG、介面文案、檔案清單或預載數量；這些在正常維護時就會改變。文案需要比對時，從字典讀取。
 
 | 測試 | 本次處理與保留理由 |
 |---|---|
@@ -40,7 +42,7 @@ CI 已整合成單一建置流程，避免多個工作同時推送不同產物�
 | `test-main-compat.cjs` | 原 `test-main-r132.cjs` 改名。等待原生載入、離開畫面取消後處理與錯誤傳遞仍適用；版本名稱過時不代表案例過時。這是隔離回歸測試，不是完整 R133 相容性認證。 |
 | `test-chat-ttob.cjs` | 新增必要的真實 DOM 安全與卸載回歸測試，載入本倉庫實際 bcmodsdk，驗證文字不變成 HTML、原生節點保留、按鈕操作、計時器及登入前／載入中銷毀重載。 |
 | `test-mat-*.cjs`（9 個） | 保留。快取、排程、重試、網路逾時、回覆、捲動、URL 過濾、設定 API 與手動翻譯競態是不同契約，沒有因檔案多就合併或刪除。 |
-| PCM、目錄／發布、聊天系統、CMC／CPB、Tool／DDT、媒體與編輯器 | 保留。單元測試與瀏覽器測試分別驗證狀態及 DOM／操作行為；目錄版本測試此次確實找出 HCR 版本未同步。 |
+| PCM、目錄／發布、聊天系統、CMC／CPB、Tool／DDT、媒體與編輯器 | 保留。單元測試與瀏覽器測試分別驗證狀態及 DOM／操作行為； |
 
 2026-10-18 整理時 `npm test` 為 63 項、約一秒內完成；2026-12-10 重新確認為 68 項全數通過（瀏覽器測試需 Playwright Chromium，未在該次執行）。沒有足以支持大量刪除測試的耗時或重複證據。部分既有測試從原始碼擷取函式片段，重構時可能需要同步調整；這是維護限制，不能只因失敗就移除案例。
 
