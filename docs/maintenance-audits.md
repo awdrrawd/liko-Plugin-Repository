@@ -11,7 +11,7 @@
 
 | 編號 | 優先 | 項目 | 來源 |
 | --- | --- | --- | --- |
-| IC-1 | 中 | **Image Cache 未適配 R133 圖片載入架構。** 插件攔截 `HTMLImageElement.src`，但 R133 原生繪圖改走 `ImageCache` Blob + `createImageBitmap`，主要路徑不會經過攔截；`GLDrawBingImageToTextureInfo` 在 R133 已不存在，掛接會被存在性檢查跳過並重試約 60 秒（目前程式碼仍引用該名稱，版本 0.1.1）。需先評估 R133 內建 BrowserStorageCache 是否使此插件功能重複；若保留，針對新 ImageCache 路徑重新設計。不能只把舊函式名換成 `GLDrawLoadTransient`，兩者輸入與回傳契約不同。 | R133 #2 |
+| IC-1 | 中 | **Image Cache 未適配 R133 圖片載入架構。** 插件攔截 `HTMLImageElement.src`，但 R133 原生繪圖改走 `ImageCache` Blob + `createImageBitmap`，主要路徑不會經過攔截；`GLDrawBingImageToTextureInfo` 在 R133 已不存在，掛接會被存在性檢查跳過並重試約 60 秒（目前程式碼仍引用該名稱，版本 0.1.2）。需先評估 R133 內建 BrowserStorageCache 是否使此插件功能重複；若保留，針對新 ImageCache 路徑重新設計。不能只把舊函式名換成 `GLDrawLoadTransient`，兩者輸入與回傳契約不同。 | R133 #2 |
 | T1 | 中 | 無記錄的 `return null/false/[]`（55 處，含 PCM 10）：呼叫端無法分辨「沒資料」與「失敗」。 | main try/catch |
 | T2 | 中 | 呼叫遊戲 API 的空 catch：改成節流記錄，避免 R133 之後 API 改動時無聲失效。候選：BMM 地圖資料送出、Prank 移除道具後更新角色、Tool、WPS、Image Cache；CMC 的 `ytPlayer.*` 優先度低。 | main try/catch |
 | T3 | 中 | 每幀繪製路徑的空 catch：錯誤每幀發生，不能直接 `console.error`，建議共用「同簽名 10 秒節流」記錄器（CHE 的 `logError` 已有實作）。候選：CRA、DDT、Tool、MPL。 | main try/catch |
@@ -80,7 +80,7 @@ HCR 後續另修正：舊備份復活、同步失敗回復、字串容器保留�
 
 ## 5. PCM try/catch 錯誤可見性檢查（2026-12-08）
 
-範圍：`src/pcm/`（主要邏輯在 `compat/core.js`）。`dist/pcm/PCM.js` 是建置產物，不直接修改。方法與限制同第 4 節。
+範圍：`src/pcm/`（主要邏輯當時在 `compat/core.js`，現為 `core/core.js`）。`dist/pcm/PCM.js` 是建置產物，不直接修改。方法與限制同第 4 節。
 
 修改前：68 個 `try/catch`（空 catch 30、只回傳預設值 10、只記錄 13、重新拋出 5）、15 個 Promise `.catch()`（空處理 9）。
 
@@ -109,7 +109,9 @@ PCM 2.2.4 → 2.2.5 第二輪新增 `pcmWarnOnce(key, message, err)`：同一 ke
 
 ## 6. R135 掛鉤相容性檢查（2026-12-16）
 
-**依據與限制**：本倉庫沒有 R135 原始碼，因此這一節的「R135 有變動的函式」取自同生態系倉庫的每週檢查結果（LCE issue #78：BC `R135Beta2` 對照基準 `R134`，27 項函式內容雜湊改變，掛鉤的 111 個函式沒有一個消失）。雜湊改變只代表函式內容有變，**不代表簽名或行為被破壞**；下表的風險是依本倉庫程式碼讀取方式判斷，尚未在 R135 遊戲內驗證。
+**2026-12-26 補查**：以 R135 原始碼執行 `npm run check:bc-compat`，91 個掛鉤目標中只有 `GLDrawBingImageToTextureInfo` 找不到（即 IC-1）。這只確認函式名稱存在；倉庫內沒有 R134 基準，未比對內容變動，也未在遊戲內驗證。
+
+**依據與限制**（2026-12-16 初查）：當時沒有 R135 原始碼，因此這一節的「R135 有變動的函式」取自同生態系倉庫的每週檢查結果（LCE issue #78：BC `R135Beta2` 對照基準 `R134`，27 項函式內容雜湊改變，掛鉤的 111 個函式沒有一個消失）。雜湊改變只代表函式內容有變，**不代表簽名或行為被破壞**；下表的風險是依本倉庫程式碼讀取方式判斷，尚未在 R135 遊戲內驗證。
 
 | 函式（R135 內容有變動） | 本倉庫掛鉤位置 | 依賴的參數／資料 | 風險 | 處理 |
 | --- | --- | --- | --- | --- |
@@ -128,4 +130,4 @@ PCM 2.2.4 → 2.2.5 第二輪新增 `pcmWarnOnce(key, message, err)`：同一 ke
 
 **與 R135 無關、仍待處理**：Image Cache 掛鉤的 `GLDrawBingImageToTextureInfo` 自 R133 已不存在（見 IC-1）。
 
-**新增工具**：`npm run check:bc-compat -- --bc-dir <Bondage-College 資料夾>` 會掃描本倉庫所有掛鉤目標（目前 91 個），對照 BC 原始碼回報「找不到」（失敗）與「內容／參數有變動」（提醒）。基準存放於 `docs/bc-compat-baseline.json`，首次使用請先對 R134 原始碼執行 `--update` 建立基準，再對 R135 執行比對；`--list` 只列出掛鉤目標，`--strict` 讓內容變動也回傳非 0。這是靜態雜湊比對，變動項目仍需人工對照原始碼。
+**新增工具**：`npm run check:bc-compat -- --bc-dir <Bondage-College 資料夾>` 會掃描本倉庫所有掛鉤目標（目前 91 個），對照 BC 原始碼回報「找不到」（失敗）與「內容／參數有變動」（提醒）。基準存放於 `docs/bc-compat-baseline.json`（目前尚未提交此檔），首次使用請先對 R134 原始碼執行 `--update` 建立基準，再對 R135 執行比對；`--list` 只列出掛鉤目標，`--strict` 讓內容變動也回傳非 0。這是靜態雜湊比對，變動項目仍需人工對照原始碼。

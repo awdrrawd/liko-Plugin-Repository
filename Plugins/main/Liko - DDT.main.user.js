@@ -7,7 +7,11 @@
 // @description    Detects canvas/DOM properties (Ruler), draws editable overlay objects (Pen), and exports/imports layouts (Setting).
 // @description:zh 偵測 canvas & DOM 物件的屬性、疊加可編輯繪圖物件、匯出/匯入版面座標
 // @author         likolisu
-// @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match          https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match          https://*.bondage-europe.com/R*/BondageClub/*
+// @match          https://*.bondageeurope.com/R*/BondageClub/*
+// @match          https://*.bondage-asia.com/club/R*/*
+// @exclude        *://*/*changelog.html*
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant          none
 // @require        https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Plugins/expand/BC_i18n.js

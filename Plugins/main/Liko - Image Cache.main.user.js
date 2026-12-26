@@ -7,7 +7,11 @@
 // @description    Persistent, size-limited image cache for Bondage Club and custom assets.
 // @description:zh 為 Bondage Club 與自訂資產提供有容量上限的持久圖片快取。
 // @author         Likolisu
-// @include        /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match          https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match          https://*.bondage-europe.com/R*/BondageClub/*
+// @match          https://*.bondageeurope.com/R*/BondageClub/*
+// @match          https://*.bondage-asia.com/club/R*/*
+// @exclude        *://*/*changelog.html*
 // @grant          none
 // @require        https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/expand/BC_ChatRoomButtons.js
 // @icon           https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
