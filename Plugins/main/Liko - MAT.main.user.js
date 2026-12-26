@@ -6,7 +6,11 @@
 // @version      1.8.4
 // @description  Automatically translate BC chat messages using Google API.
 // @author       Liko
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match        https://*.bondage-europe.com/R*/BondageClub/*
+// @match        https://*.bondageeurope.com/R*/BondageClub/*
+// @match        https://*.bondage-asia.com/club/R*/*
+// @exclude      *://*/*changelog.html*
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @downloadURL  https://awdrrawd.github.io/liko-Plugin-Repository/Plugins/main/Liko%20-%20MAT.main.user.js

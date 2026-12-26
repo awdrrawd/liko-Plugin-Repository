@@ -6,7 +6,11 @@
 // @version      2.7.5
 // @description  聊天室紀錄匯出 \\ Chat room history export to html/excel
 // @author       莉柯莉絲(likolisu)
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match        https://*.bondage-europe.com/R*/BondageClub/*
+// @match        https://*.bondageeurope.com/R*/BondageClub/*
+// @match        https://*.bondage-asia.com/club/R*/*
+// @exclude      *://*/*changelog.html*
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @run-at       document-end

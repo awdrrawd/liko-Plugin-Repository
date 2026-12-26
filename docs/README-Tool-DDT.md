@@ -1,6 +1,6 @@
 # TOOL 與 DDT
 
-> 版本以 `Plugins/main/Liko - Tool.main.user.js`、`Liko - DDT.main.user.js` 的 `@version` 為準（2026-12-10 為 TOOL 2.3.9、DDT 0.3.1）。本文件原標題寫的是 TOOL 2.3.12／DDT 0.4.0，與倉庫內實際版本不一致；文中描述的函式與分區已對照程式碼存在，但尚未逐項驗證行為。
+> 版本以 `Plugins/main/Liko - Tool.main.user.js`、`Liko - DDT.main.user.js` 的 `@version` 為準（2026-12-26 為 TOOL 2.4.0、DDT 0.3.3）。文中描述的函式與分區曾對照程式碼確認存在，但尚未逐項驗證行為。
 
 ## TOOL
 

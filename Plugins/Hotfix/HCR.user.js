@@ -7,7 +7,11 @@
 // @description  Preserves crafted items while extension assets are unavailable and restores them after the assets load.
 // @description:zh 在擴充資產尚未載入時保留 Craft 物品，並於資產載入後自動恢復使用。
 // @author       Likolisu
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match        https://*.bondage-europe.com/R*/BondageClub/*
+// @match        https://*.bondageeurope.com/R*/BondageClub/*
+// @match        https://*.bondage-asia.com/club/R*/*
+// @exclude      *://*/*changelog.html*
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @run-at       document-start

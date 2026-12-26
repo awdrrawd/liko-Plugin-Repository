@@ -6,7 +6,11 @@
 // @version      1.3.3
 // @description  快速切換混合/女性區 | Region switch
 // @author       Likolisu & yu
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match        https://*.bondage-europe.com/R*/BondageClub/*
+// @match        https://*.bondageeurope.com/R*/BondageClub/*
+// @match        https://*.bondage-asia.com/club/R*/*
+// @exclude      *://*/*changelog.html*
 // @icon         https://cdn.jsdelivr.net/gh/awdrrawd/liko-Plugin-Repository@main/Images/PCM_ICON.png
 // @grant        none
 // @run-at       document-end

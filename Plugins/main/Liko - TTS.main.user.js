@@ -4,7 +4,11 @@
 // @version      0.6.4
 // @description  Free multilingual text-to-speech for Bondage Club
 // @author       Liko
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match        https://*.bondage-europe.com/R*/BondageClub/*
+// @match        https://*.bondageeurope.com/R*/BondageClub/*
+// @match        https://*.bondage-asia.com/club/R*/*
+// @exclude      *://*/*changelog.html*
 // @grant        none
 // @run-at       document-start
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository

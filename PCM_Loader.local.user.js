@@ -1,12 +1,15 @@
 // ==UserScript==
 // @name         本地測試 - PCM 載入器
 // @namespace    https://github.com/awdrrawd/liko-Plugin-Repository
-// @version      0.6.3
+// @version      0.6.4
 // @description  本地測試載入器：載入本機建置的模組版 PCM
 // @supportURL   https://github.com/awdrrawd/liko-Plugin-Repository
 // @author       Likolisu
-// @include      /^https:\/\/(www\.)?(bondage(projects\.elementfx|-(europe|asia))\.com|bondageeurope\.com)\/R*/
-// @exclude        *://*/changelog.html*
+// @match          https://*.bondageprojects.elementfx.com/R*/BondageClub/*
+// @match          https://*.bondage-europe.com/R*/BondageClub/*
+// @match          https://*.bondageeurope.com/R*/BondageClub/*
+// @match          https://*.bondage-asia.com/club/R*/*
+// @exclude        *://*/*changelog.html*
 // @grant        none
 // @icon         https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/main/Images/PCM_ICON.png
 // @run-at       document-end

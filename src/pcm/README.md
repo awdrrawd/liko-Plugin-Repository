@@ -53,10 +53,18 @@ Do not copy it into `src/pcm`. After editing it, `npm run build` (or CI on push 
 `main`) updates `dist/pcm/PCM.js`. `DependencyLoader` installs the bundled engine only
 when the page does not already provide the required APIs.
 
-ModSDK comes from the game: BC loads `Scripts/lib/bcmodsdk.min.js` in `index.html`.
-PCM requires `window.bcModSdk` and fails startup without it; it does not download or
-bundle its own copy. `Plugins/expand/bcmodsdk.js` stays for the userscripts that
-`@require` it.
+ModSDK comes from the game: since R128, BC loads `Scripts/lib/bcmodsdk.min.js` in
+`index.html`, which registers `window.bcModSdk`. PCM uses that global and fails startup
+without it; it does not download or bundle its own copy.
+`Plugins/expand/bcmodsdk.js` is not part of PCM. It remains for the ChatTtoB browser test
+and for older scripts that still `@require` it.
+
+## URL matching
+
+Loaders and repository plugins use `@match` only, limited to the game directories
+(`/R*/BondageClub/*`, and `/club/R*/*` on bondage-asia). Regular-expression `@include`
+is not used because not every browser or manager applies it. A new domain or directory
+layout needs these patterns updated.
 
 ## Startup and fallback
 
@@ -70,7 +78,7 @@ The loader owns only source selection and its own in-flight invocation lock. It
 tries the Pages, raw and jsDelivr copies of the module in that order. Neither PCM
 nor managed plugin source is stored in `localStorage`; startup removes the old
 `pcm_main_cache`, `pcm_plugin_cache` and `pcm_p_*` keys. If every source fails there
-is no offline copy to fall back to. Loader versions before 1.6.0 still write
+is no offline copy to fall back to. Loader versions before 1.5.2 still write
 `pcm_main_cache` until the userscript manager updates them.
 
 PCM ESM is self-contained and imported from a temporary Blob URL, revoked after
@@ -86,7 +94,7 @@ game refresh.
 ## Build and verify
 
 Run `npm run build` to build PCM, resolve catalog versions, and generate `Plugins.json`,
-`README.md` and `index.html` in that order. CI uses this same pipeline and one publishing
+`README.md`, `README.en.md` and `index.html` in that order. CI uses this same pipeline and one publishing
 workflow. All output paths and userscript metadata come from source files, so
 existing generated artifacts are not needed to rebuild.
 

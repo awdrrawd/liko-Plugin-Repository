@@ -2,8 +2,9 @@
 
 > 適用對象：開發本工作區 BC 插件的人與 AI。
 > 原則：先做出可驗收的效果，再把必要的原生流程、相容性與限制補齊。
-> 核對日期：2026-09-14；續寫與容量限制補正：2026-09-15。遊戲基準：本地 `BCJS/Bondage-College-master/BondageClub`，`GameVersion = "R131"`；SDK 基準：`Plugins/expand/bcmodsdk.js`，版本 1.2.0。
+> 核對日期：2026-09-14；續寫與容量限制補正：2026-09-15。遊戲基準：本地 `BCJS/Bondage-College-master/BondageClub`，`GameVersion = "R131"`。
 > 2026-10-12 補正：另對照 Bondage-College-Mirror 原始碼（`GameVersion = "R133Beta1"`）核對 `Server.js`、`Login.js`，修正 `ServerPlayerExtensionSettingsSync` 的行為，並新增同層多鍵保存（8.2）與送出頻率限制（8.5.1）。
+> 2026-12-26 更新：改以 R135 原始碼為基準；SDK 改用遊戲內建版本（`Scripts/lib/bcmodsdk.min.js`，1.2.0），插件不需自行攜帶。
 > 本文件已對照原始碼；範例尚未在遊戲內執行驗證。實作案例代表現有程式的做法，不代表所有版本、姿勢或插件組合都已測通。
 
 ## 1. 怎麼使用這份指南
@@ -27,13 +28,13 @@
 
 ## 2. 原始碼與實作來源
 
-LCE、FCM、AEE、HSC 的連結指向各自 GitHub 倉庫的 `main` 分支；BC 遊戲本體、bondage-club-extended、LSCG 只標示作者本機工作區的並列目錄路徑（`BCJS/...`），不是可點擊的連結，需自行取得對應原始碼。SDK 為本倉庫內的檔案。
+LCE、FCM、AEE、HSC 的連結指向各自 GitHub 倉庫的 `main` 分支；BC 遊戲本體、bondage-club-extended、LSCG 只標示作者本機工作區的並列目錄路徑（`BCJS/...`），不是可點擊的連結，需自行取得對應原始碼。SDK 隨遊戲本體提供。
 
 | 來源 | 用途與閱讀入口 |
 | --- | --- |
 | BC 遊戲本體（`BCJS/Bondage-College-master/BondageClub`） | 原生函式簽名、狀態、副作用的基準 |
-| [指定 SDK](../Plugins/expand/bcmodsdk.js) | `registerMod`、hook chain、patch、卸載；這是 SDK，不是完整插件載入器 |
-| SDK 型別（`BCJS/Bondage-College-master/BondageClub/Scripts/lib/bcmodsdk.d.ts`） | 查 API 合約；與指定 SDK 有差異時以實際載入版本為準 |
+| 遊戲內建 SDK（`BCJS/Bondage-College-master/BondageClub/Scripts/lib/bcmodsdk.min.js`） | `registerMod`、hook chain、patch、卸載；全域物件為 `window.bcModSdk`。這是 SDK，不是完整插件載入器 |
+| SDK 型別（`BCJS/Bondage-College-master/BondageClub/Scripts/lib/bcmodsdk.d.ts`） | 查 API 合約；以遊戲實際載入版本為準 |
 | [LCE 直式入口](https://github.com/awdrrawd/BC-LCE/blob/main/src/features/vertical/index.js) | 畫面判定、resize、安裝與移除 |
 | [LCE 聊天室／Dialog 映射](https://github.com/awdrrawd/BC-LCE/blob/main/src/features/vertical/chatroom.js) | Canvas 區域複製、座標反算、事件注入、DOM 搬移 |
 | [FCM 頭像與資料庫](https://github.com/awdrrawd/BC-FCM/blob/main/src/data/profile-db.js) | 擷取、等待穩定、IndexedDB、角色重建及清理 |
@@ -49,15 +50,29 @@ LCE、FCM、AEE、HSC 的連結指向各自 GitHub 倉庫的 `main` 分支；BC 
 
 ## 3. 第一個可運行插件
 
+### 3.0 取得 SDK：直接使用全域物件
+
+R128 起，遊戲的 `index.html` 會載入 `Scripts/lib/bcmodsdk.min.js`，並註冊全域的 `window.bcModSdk`。插件**不需要** `@require`、內嵌或另外下載 SDK，直接從全域註冊即可：
+
+```js
+const mod = window.bcModSdk.registerMod({
+    name: "ExampleMod",          // 唯一的短名稱
+    fullName: "Example Mod",
+    version: "1.0.0",
+});
+```
+
+同一名稱不要重複註冊；停用時呼叫 `mod.unload()`。
+
 ### 3.1 登入與載入是不同階段
 
-這份 R131 提供公開函式 `ServerIsLoggedIn()` 與 `ServerIsLoggedInAsync()`，見 Server.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Server.js`）。後者先等遊戲載入，再等登入成功。
+R135 提供公開函式 `ServerIsLoggedIn()` 與 `ServerIsLoggedInAsync()`，見 Server.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Server.js`）。後者先等遊戲載入，再等登入成功。
 
 Game.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Game.js`） 將 `GameReadyState.login` 標為 private，註解要求使用 `ServerIsLoggedInAsync`。不要直接依賴這個內部 Promise，也不要把頂層 `const` 一律當作 `window` 屬性。
 
 初始化順序：
 
-1. 等必要函式與 SDK 存在。
+1. 等必要函式與 `window.bcModSdk` 存在。
 2. 註冊 mod；若有必須攔到的早期事件，此時安裝不依賴玩家資料的 hook。
 3. 等登入成功。
 4. 初始化設定與功能；額外圖片、外部資料或特定資源另外等待。
@@ -66,7 +81,7 @@ Game.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Game.js`） 將 `Game
 
 ### 3.2 完整起手式：主廳按鈕與持久設定
 
-**執行前提：** BC 頁面已載入指定 SDK，以下程式在頁面 JS 環境執行。使用 userscript 時，設定符合目標站台的 `@match`；`@grant none` 是常見做法，仍需確認腳本管理器的實際注入環境。SDK 自身不會替你下載或啟動插件。
+**執行前提：** 在 BC 遊戲頁面（SDK 由遊戲載入），以下程式在頁面 JS 環境執行。使用 userscript 時，設定符合目標站台的 `@match`（本倉庫只用 `@match`，限定遊戲目錄；部分瀏覽器或腳本管理器無法正確處理正規表示式 `@include`）；`@grant none` 是常見做法，仍需確認腳本管理器的實際注入環境。SDK 自身不會替你下載或啟動插件。
 
 這個範例只示範主廳按鈕切換設定，不包含特效。按鈕位置只是示範，正式整合須確認與其他 UI 不重疊。
 
@@ -155,7 +170,7 @@ const removeHook = mod.hookFunction("SomeFunction", 5, (args, next) => {
 // 停用該功能時：removeHook();
 ```
 
-指定 SDK 以 priority 由大到小排序。若 A=10、B=5，兩者都正常呼叫 `next`：
+內建 SDK 以 priority 由大到小排序。若 A=10、B=5，兩者都正常呼叫 `next`：
 
 ```text
 A 前置 → B 前置 → 原生函式 → B 後置 → A 後置
@@ -165,13 +180,13 @@ A 前置 → B 前置 → 原生函式 → B 後置 → A 後置
 
 - 一般延伸只呼叫一次 `next(args)`，保留參數與回傳值。
 - 吞掉 `next` 代表接管該次呼叫，會同時略過後續 hooks 與原生流程。
-- `callOriginal` 在指定 SDK 中呼叫保存的原始函式，繞過 SDK 的 hook 與 patch；不能當作 `next` 的替代品。
+- `callOriginal` 在內建 SDK 中呼叫保存的原始函式，繞過 SDK 的 hook 與 patch；不能當作 `next` 的替代品。
 - 不要任意把同步 hook 改成 `async`，否則原呼叫端收到的值會變成 Promise。
-- 原函式本來是非同步時，必須等它完成才能讀取完成後狀態。例如 R131 的 `ChatRoomSync` 是 `async`；「呼叫 next 後馬上讀資料」不保證同步已結束。
+- 原函式本來是非同步時，必須等它完成才能讀取完成後狀態。例如 R135 的 `ChatRoomSync` 是 `async`；「呼叫 next 後馬上讀資料」不保證同步已結束。
 
 ### 4.2 patch、診斷與卸載
 
-`patchFunction` 依函式文字替換。指定 SDK 在字串沒命中時發出警告，不保證自動阻止插件繼續跑。因此 patch 要記錄原文錨點、支援版本、命中檢查及失效時的處理。
+`patchFunction` 依函式文字替換。內建 SDK 在字串沒命中時發出警告，不保證自動阻止插件繼續跑。因此 patch 要記錄原文錨點、支援版本、命中檢查及失效時的處理。
 
 可用 `getOriginalHash`、`bcModSdk.getPatchingInfo()` 與 `getModsInfo()` 輔助診斷。雜湊只代表函式文字是否相同，不代表行為相容性已驗證。
 
@@ -374,7 +389,7 @@ function saveMyPluginRule(nextRule) {
 
 來源說明（2026-09-15 補正）：官方限制與用途由本工作區維護者確認。本次另核對到本地 BCX 的 `PROBLEMATIC_MESSAGE_SIZE = 180_000`、LSCG 的 `MAX_BYTES = 180000`；它們是插件端佐證，不冒充官方伺服器原始碼。舊文因客戶端沒有此常數而省略限制，已更正。實作方法及量測範圍見 8.5。
 
-### 8.3 OnlineSharedSettings：本地 R131 會保留額外欄位
+### 8.3 OnlineSharedSettings：客戶端會保留額外欄位
 
 這點修正舊版指南：本地 Preference.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Preference.js`） 與 Server 的角色驗證，使用 `ValidationApplyRecord(..., true)`；Validation.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Validation.js`） 的 `allowExtraKeys` 會保留額外欄位。因此不能說「自訂欄位一律會被丟棄」。
 
@@ -517,9 +532,9 @@ Base64 是編碼，不是壓縮，通常會增加大小。壓縮後再 Base64 �
 
 ### 9.1 完整設定頁：Canvas 按鈕與 DOM 輸入框
 
-原生入口分成兩個檔案：Preference.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Preference.js`） 負責註冊，Extensions.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Extensions.js`） 負責開啟、執行與清理。可搭配 [LCE 設定頁](https://github.com/awdrrawd/BC-LCE/blob/main/src/settings/settings-page.js) 與 [HSC 設定頁](https://github.com/awdrrawd/BC-HSC/blob/main/src/ui/preference.js) 閱讀。
+原生入口分成兩個檔案：Preference.js（`BCJS/Bondage-College-master/BondageClub/Scripts/Preference.js`） 負責註冊，Extensions.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/Preference/Extensions.js`） 負責開啟、執行與清理。可搭配 [LCE 設定頁](https://github.com/awdrrawd/BC-LCE/blob/main/src/settings/settings-page.js) 與 [HSC 設定頁](https://github.com/awdrrawd/BC-HSC/blob/main/src/ui/preference.js) 閱讀。
 
-| callback／欄位 | R131 的實際契約 |
+| callback／欄位 | R135 的實際契約 |
 | --- | --- |
 | `Identifier` | 唯一的非空字串；重複註冊只記錄錯誤，不會替換舊頁 |
 | `ButtonText` | 字串或回傳字串的函式；註冊時也用來排序 |
@@ -606,7 +621,7 @@ function registerExampleSettingsPage() {
 
 ### 9.2 InformationSheet：顯示與操作使用同一個角色
 
-R131 的 InformationSheet.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/InformationSheet/InformationSheet.js`） 把 `InformationSheetSelection` 定義為角色物件或 null；不是會員編號。FCM 中同時接受數字與物件是其相容做法，不能反推原生型別。
+R135 的 InformationSheet.js（`BCJS/Bondage-College-master/BondageClub/Screens/Character/InformationSheet/InformationSheet.js`） 把 `InformationSheetSelection` 定義為角色物件或 null；不是會員編號。FCM 中同時接受數字與物件是其相容做法，不能反推原生型別。
 
 下面是可整合的按鈕安裝函式。傳入已註冊的 mod API，以及開啟自己面板的同步 callback；位置沿用 FCM 案例附近的區域，**與 FCM 同時啟用時需另行安排位置**。
 
@@ -715,9 +730,9 @@ Hidden 表示訊息類型，不表示加密或秘密；不要用它傳秘密資�
 
 ### 9.6 原生訊息 handler 與 SDK hook 的 priority 不同
 
-R131 提供 `ChatRoomRegisterMessageHandler`。其 `ChatRoomMessageRunHandlers` 按 Priority **由小到大**執行，負數為 pre，非負數為 post；這與 SDK 的高數字先進入完全不同。
+R135 提供 `ChatRoomRegisterMessageHandler`。其 `ChatRoomMessageRunHandlers` 按 Priority **由小到大**執行，負數為 pre，非負數為 post；這與 SDK 的高數字先進入完全不同。
 
-原生 handler 的 callback 回傳 true 會中止該 handler 處理鏈；false 繼續，也可回傳轉換物件。不要把 SDK 的 `(args, next)` 契約套到這裡。R131 的 `ChatRoomMessage` 在基本資料／房間成員檢查後先跑 pre handlers，接著對 Hidden 提前返回；只有其餘訊息繼續抽取 metadata、替換文字，再跑 post handlers。因此 Hidden 可以進 pre，卻不會進 post；不要把兩階段視為等價。
+原生 handler 的 callback 回傳 true 會中止該 handler 處理鏈；false 繼續，也可回傳轉換物件。不要把 SDK 的 `(args, next)` 契約套到這裡。R135 的 `ChatRoomMessage` 在基本資料／房間成員檢查後先跑 pre handlers，接著對 Hidden 提前返回；只有其餘訊息繼續抽取 metadata、替換文字，再跑 post handlers。因此 Hidden 可以進 pre，卻不會進 post；不要把兩階段視為等價。
 
 指定版本的 handler 註冊會 push 到列表，沒有回傳 remover。若只是跟隨 AEE 處理 Hidden 協定，可先沿用 SDK 對 `ChatRoomMessage` 的 hook；解析失敗或不屬於自己時正常 `next(args)`，避免吞掉其他插件或原生訊息。
 
@@ -766,12 +781,12 @@ R131 提供 `ChatRoomRegisterMessageHandler`。其 `ChatRoomMessageRunHandlers` 
 
 ### 10.1 CommonSetScreen：畫面切換是非同步流程
 
-本地 `CommonSetScreen` 先呼叫舊畫面的 Unload，檢查新畫面的 Run／Click，再設定 CurrentModule／CurrentScreen，等待文字資源與新畫面 Load，最後 resize。Load 失敗時會嘗試載回舊畫面。
+本地 `CommonSetScreen`（R135）先呼叫舊畫面的 Unload，接著設定 CurrentModule／CurrentScreen，等待文字資源與新畫面 Load，最後 resize。Load 失敗時會嘗試載回舊畫面。它不會事先檢查新畫面的 Run／Click 是否存在；缺少的函式只是不執行。
 
 這表示四件事：
 
 - `CurrentScreen` 已改變不代表新畫面的 Load 已完成；依賴完成狀態時應等待 `CommonSetScreen` 本身的 Promise。
-- 自訂畫面的必要全域 Run／Click 要先準備好。函式存在性檢查之前，舊畫面可能已經卸載。
+- 自訂畫面的全域 Run／Click／Load 要在切換前準備好；函式名稱打錯不會報錯，只會沒有反應。
 - 直接改 `CurrentScreen`／`CurrentModule` 會跳過正式流程，不適合作為一般切換方式。
 - Unload 要能重複安全執行。只在 Exit 清理不夠，因為外部功能可以直接切換畫面。
 
@@ -838,6 +853,8 @@ BC／SDK／相關插件版本：
 測試投入要對準效果：純座標映射適合單元測試；頭像完整度與角色錨點需要視覺驗收；多人同步需要第二個客戶端。不要只測自己寫的 mock，再推論整個遊戲流程已完成。
 
 ### 11.5 本文件目前的驗證紀錄
+
+2026-12-26：對照 R135 原始碼抽查 SDK 載入、登入 API、`ServerPlayerExtensionSettingsSync`、送出限流、`QueueData`、設定頁註冊與返回、`CommonSetScreen`、訊息 handler、Inventory／Extended Item 入口，以及本文引用的遊戲檔案路徑。未逐一重驗全部敘述，範例也未在遊戲內執行。下列較早紀錄中的版本與範圍為當時狀況。
 
 2026-10-12：對照 Bondage-College-Mirror（`GameVersion = "R133Beta1"`）的 `Scripts/Server.js`、`Scripts/Game.js`、`Screens/Character/Login/Login.js`、`Scripts/Typedef.d.ts`，確認：`ServerPlayerExtensionSettingsSync` 遇 `undefined` 丟錯；`ServerSendRateLimit = 14`、`ServerSendRateLimitInterval = 1200`，超出者排隊而非丟棄，佇列每幀被處理；登入時整包載入 `ExtensionSettings`，型別為任意字串鍵。伺服器端的儲存、鍵數與頻率限制不在原始碼內，未核對。
 

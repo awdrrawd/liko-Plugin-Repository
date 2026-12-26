@@ -14,14 +14,17 @@ const instrumented = source.replace('    init();', `
 `);
 
 (async () => {
-    const include = source.match(/^\/\/ @include\s+(.*)$/m)[1];
-    const urls = new RegExp(include.slice(1, -1));
+    const patterns = text => [...text.matchAll(/^\/\/ @match\s+(\S+)/gm)].map(found => found[1]);
+    const matches = patterns(source).map(pattern => new RegExp(`^${pattern.replace(/\./g, '\\.')
+        .replace('*\\.', '([^/]+\\.)?').replace(/(?<!\?)\*/g, '.*')}$`));
+    const urls = {test: url => matches.some(match => match.test(url))};
     assert.equal(urls.test('https://bondageprojects.elementfx.com/R134/BondageClub/'), true);
     assert.equal(urls.test('https://bondage-europe.com/R134/BondageClub/index.html'), true);
     assert.equal(urls.test('https://www.bondage-asia.com/club/R133/'), true);
     assert.equal(urls.test('https://bondage-asia.com/club/R134/index.html'), true);
     const loader = fs.readFileSync(path.join(__dirname, '../Plugins/Liko-CHE.user.js'), 'utf8');
-    assert.equal(loader.match(/^\/\/ @include\s+(.*)$/m)[1], include, 'loader and main script cover the same URLs');
+    assert.deepEqual(patterns(loader), patterns(source), 'loader and main script cover the same URLs');
+    assert.equal(urls.test('https://bondage-europe.com/forum/'), false);
     const browser = await chromium.launch({headless: true, channel: process.env.TEST_BROWSER_CHANNEL || undefined});
     try {
         const page = await browser.newPage({viewport: {width: 1100, height: 820}, timezoneId: 'Asia/Taipei'});
